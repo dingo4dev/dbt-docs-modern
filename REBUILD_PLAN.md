@@ -1,10 +1,10 @@
 # Material Docs for dbt rebuild
 
-The Lineage workspace is implemented in [Vue 3](src/Workspace.vue), [Vue Flow](https://vueflow.dev/examples/layout/dagre), [Dagre](https://github.com/dagrejs/dagre), [CSS Modules](https://vite.dev/guide/features#css-modules) and [Open Props](https://open-props.style/). The production build is [one offline HTML file](dist/index.html). See [README.md](README.md) for the build options.
+The Lineage workspace is implemented in [Vue 3](src/Workspace.vue), [Vue Flow](https://vueflow.dev/examples/layout/dagre), [Dagre](https://github.com/dagrejs/dagre), [CSS Modules](https://vite.dev/guide/features#css-modules) and [Open Props](https://open-props.style/). The production build is [one HTML file](dist/index.html) that replaces the generated dbt viewer. See [README.md](README.md) for the build options.
 
 ## Main workflow
 
-Open the file, inspect `fct_orders`, follow the arrow from `stg_orders`, open its documentation and go back to the same graph. Keep the project name, search, Catalog and Lineage together in the header. Use warm neutral surfaces, amber for selection and monospace identifiers. A check mark identifies the selected resource independently of color.
+Load the sample artifacts, inspect `fct_orders`, follow the arrow from `stg_orders`, open its documentation and go back to the same graph. Keep the project name, search, Catalog and Lineage together in the header. Use Astryx Neutral surfaces, dbt orange for selection and monospace identifiers. A check mark identifies the selected resource independently of color.
 
 The previous viewer at `d2d9f5a` depended on successful JSON requests and fitted a moving force simulation on a timer. Its Full DAG action could close the graph and its node index missed resources outside the manifest's `nodes` collection. The rebuild addresses these issues in the following order.
 
@@ -14,7 +14,7 @@ The previous viewer at `d2d9f5a` depended on successful JSON requests and fitted
 2. **Separate graph scope and layout.** [Scope and grouping](src/graph/lineage.js) determine which resources and links appear. [Dagre](src/graph/layout.js) receives measured card dimensions in an [inline worker](src/graph/layout.worker.js). It supplies intermediate points for edges spanning several ranks. In the sample, a direct curve between `stg_orders` and `fct_orders` could cross `customer_orders`.
 3. **Support navigation without losing context.** [Vue Flow](src/graph/Lineage.vue) handles dragging, zoom and pan. [Workspace routing](src/lib/workspace.js) separates the inspected resource from the focus and supports browser history. Scope and layout switches reset placement. Expanding columns or filtering a manually zoomed graph keeps the working area in view.
 4. **Keep large graphs interactive.** Above 180 nodes the worker uses Dagre's longest-path ranker. Above 300 cards and below 40% zoom, an [SVG overview](src/graph/Overview.vue) uses the same coordinates as the detailed cards. Selecting a node or choosing a list result zooms into its neighborhood. Explicit handle bounds let Vue Flow mount only visible cards in a large graph.
-5. **Package one portable document.** [The build](scripts/build.mjs) checks Vite's output count and adds notices and escaped data. [Browser export](src/lib/portable.js) saves a clean viewer with the active project. A reusable viewer without embedded data is available with `--viewer`.
+5. **Package one portable document.** [The build](scripts/build.mjs) checks Vite's output count and bundles the viewer without a project by default. [Browser startup](src/lib/portable.js) looks beside the HTML for a manifest and optional catalog. **Save HTML** and `--artifacts` embed a specific project in an offline snapshot.
 
 ## References and prototype measurements
 
@@ -51,12 +51,15 @@ Use [the sample manifest](data/manifest.json) and [catalog](data/catalog.json) a
 
 | Check | Expected result |
 | --- | --- |
-| Portable file copied alone into an empty folder, network disabled | Opens by double-click with zero external requests. Search, code, docs and graph all work. A missing catalog still allows lineage. |
+| Hosted index | A nested site reads the adjacent JSON and picks up regenerated data on reload. Missing files never redirect the viewer to a different project’s artifacts. |
+| Viewer opened from disk | Choose the manifest and optional catalog. The saved HTML opens alone without a network connection. Search, code, docs and graph all work. |
 | `fct_orders` with tests off | Direct view shows 2 inputs and 4 consumers, 7 nodes and 6 links including the focus. All related shows 11 nodes and 11 links. |
 | Full DAG | With tests and `docs.show=false` hidden, 23 nodes and 24 links. With both included, 49 nodes and 52 links. Both `dim_customers` versions remain addressable. |
 | Data fidelity | `fct_orders.order_id` combines its description with catalog type `NUMBER`. The source `payments.orders` links to `hidden_model` when hidden resources are included. No invented column types or test outcomes. |
 | Graph interaction | Initial Fit contains all direct nodes at desktop width. Toggle tests, resize, drag, zoom, inspect and return from docs without a blank view or a jump on the next pan. Full DAG keeps the graph open. |
+| Column lineage | `fct_orders.order_id` traces to `stg_orders.order_id` and `raw_orders.ID`. `fct_orders.credit_card_amount` has 5 links across 4 resources. Arrows meet the corresponding rows on desktop and narrow touch screens. |
+| Inline expansion | **View all 10 columns** on `dim_customers v1` reveals `total_order_amount` on the card. Tracing `email` finds no supported link. Returning keeps the card expanded. |
 
-Defer column-level lineage, run history and additional runtime layout engines until the resource graph and offline export pass these checks. Column names and table dependencies alone cannot establish column lineage.
+The [SQL reader](src/lib/projections.js) resolves projected values against declared parents. The [column index](src/lib/columns.js) follows each direction separately to avoid treating two inputs to an aggregate as dependencies of each other. Run history and additional runtime layout engines remain out of scope.
 
 Run `npm test`, `npm run build` and `npm run test:browser`. The [browser tests](tests/browser.mjs) include the Jaffle Shop fixture, replacement and re-export of a project, a narrow touch viewport and a synthetic 1,000-resource graph with 1,260 links. These checks use Chromium. Test real mobile Safari and representative production manifests separately.

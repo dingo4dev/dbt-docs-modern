@@ -16,6 +16,8 @@ export function useLayout(ws, stage, graph, origin) {
   const cycles = ref(false)
   const headings = ref(true)
   const offsets = new Map()
+  const traceOffsets = new Map()
+  let resourceView
   const toggles = shallowRef(new Map())
   const api = shallowRef()
   let worker, observer, resizeFrame
@@ -39,13 +41,20 @@ export function useLayout(ws, stage, graph, origin) {
   function drag({ nodes: moved }) {
     for (const node of moved) {
       const { x, y } = node.data.base
-      offsets.set(node.id, { x: node.position.x - x, y: node.position.y - y })
+      const positions = graph.value.trace ? traceOffsets : offsets
+      positions.set(node.id, { x: node.position.x - x, y: node.position.y - y })
     }
     headings.value = false
   }
   function reset() {
     forceFit = true
     anchor = undefined
+    if (graph.value.trace) {
+      traceOffsets.clear()
+      layout()
+      return
+    }
+    resourceView = null
     offsets.clear()
     headings.value = true
     toggles.value = new Map()
@@ -86,7 +95,7 @@ export function useLayout(ws, stage, graph, origin) {
       worker.onerror = event => fail(event.message)
       worker.onmessage = ({ data }) => {
         if (data.error) return fail(data.error)
-        const model = toFlow(current, request, data.result, offsets, ws.layout === 'orthogonal')
+        const model = toFlow(current, request, data.result, current.trace ? traceOffsets : offsets, ws.layout === 'orthogonal')
         const { width, height } = size.value
         const retained = !forceFit &&
           anchoredView(nodes.value, model.nodes, viewport.value, width, height, minimap.value, anchor)
@@ -97,6 +106,11 @@ export function useLayout(ws, stage, graph, origin) {
         nodes.value = model.nodes
         edges.value = model.edges
         viewport.value = retained || bounds()
+        if (!current.trace && resourceView) {
+          if (resourceView.width === width && resourceView.height === height) viewport.value = resourceView.viewport
+          headings.value = resourceView.headings
+          resourceView = null
+        }
         generation.value++
         pending.value = false
       }
@@ -104,6 +118,11 @@ export function useLayout(ws, stage, graph, origin) {
     } catch (e) { fail(e.message) }
   }
   const ready = computed(() => size.value.width > 0 && size.value.height > 0)
+  watch(() => graph.value.trace, trace => {
+    if (trace && !resourceView) resourceView = { ...size.value, viewport: viewport.value, headings: headings.value }
+    traceOffsets.clear()
+    forceFit = true
+  })
   watch([() => ws.focus, () => ws.layout, () => ws.scope, narrow], reset)
   watch([graph, toggles, ready, narrow, () => ws.layout], layout, { flush: 'post' })
   onMounted(() => {

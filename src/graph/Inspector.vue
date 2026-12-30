@@ -5,7 +5,7 @@ import { kindName, isTest } from '../lib/project'
 import { useWorkspace } from '../lib/workspace'
 
 const props = defineProps({ item: Object })
-defineEmits(['connections', 'members', 'list'])
+defineEmits(['connections', 'members', 'list', 'focus'])
 const ws = useWorkspace()
 const summary = computed(() => {
   const r = props.item
@@ -28,11 +28,14 @@ const summary = computed(() => {
           Explore layer <Icon name="arrow" />
         </button>
         <template v-else>
-          <button v-if="!isTest(item)" class="btn" :class="$style.connections" @click="$emit('connections')">
+          <button v-if="item.tracing" class="btn" :class="$style.connections" @click="$emit('list')">
+            <Icon name="list" /> View list
+          </button>
+          <button v-else-if="!isTest(item)" class="btn" :class="$style.connections" @click="$emit('connections')">
             <Icon name="lineage" /> Connections
           </button>
-          <button v-if="item.id !== ws.focus || ws.scope !== 'direct'" class="btn outline"
-                  @click="ws.center(item.id)"><Icon name="focus" />Focus here</button>
+          <button v-if="item.tracing || item.id !== ws.focus || ws.scope !== 'direct'" class="btn outline"
+                  @click="$emit('focus', item.id)"><Icon name="focus" />Focus here</button>
           <button class="btn primary" @click="ws.docs(item.id)">Open docs <Icon name="arrow" /></button>
         </template>
       </div>

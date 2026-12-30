@@ -1,6 +1,7 @@
-// Run against the sample production build, copied alone to a fresh directory.
+// Test the built index as a hosted replacement and an offline file.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
+import { checkHosted } from './hosted.mjs'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, unlinkSync, rmdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +10,7 @@ import { pathToFileURL } from 'node:url'
 const folder = mkdtempSync(join(tmpdir(), 'material-docs-'))
 const file = join(folder, 'index.html')
 const saved = join(folder, 'copy.html')
+assert.deepEqual(readdirSync('dist'), ['index.html'], 'the build ships only dist/index.html')
 copyFileSync('dist/index.html', file)
 assert.deepEqual(readdirSync(folder), ['index.html'])
 const url = pathToFileURL(file).href
@@ -19,6 +21,7 @@ const browser = await chromium.launch({ executablePath: chrome, headless: true }
 const errors = [], external = []
 const card = (page, name) => page.locator('[data-resource$=".' + name + '"]')
 const button = (page, name) => page.getByRole('button', { name, exact: true })
+  .or(page.getByRole('radio', { name, exact: true }))
 const click = (page, name) => button(page, name).click()
 const graph = page => page.locator('section[aria-label="Lineage workspace"]')
 const coords = page => graph(page).locator('.vue-flow__viewport').evaluate(el => el.style.transform)
@@ -82,9 +85,127 @@ async function drag(page, x, y, dx, dy) {
   await page.mouse.up()
 }
 
-async function desktop() {
-  const page = await open()
+// Resolve both ends from the rendered SVG and the positions of the column
+// buttons. A correct link count alone would miss arrows drawn at card headers.
+async function checkColumnLinks(page, expected, stacked = false) {
+  const actual = await graph(page).evaluate((root, stacked) => {
+    const fields = [...root.querySelectorAll('[data-field]')].map(el => ({
+      name: el.getAttribute('aria-label').slice('Trace '.length),
+      rect: el.getBoundingClientRect(),
+    }))
+    return [...root.querySelectorAll('.vue-flow__edge-path')].map(path => {
+      const end = (at, side) => {
+        const { x, y } = path.getPointAtLength(at).matrixTransform(path.getScreenCTM())
+        return fields.find(({ rect }) => {
+          const distance = stacked ? Math.min(Math.abs(rect.left - x), Math.abs(rect.right - x)) : Math.abs(rect[side] - x)
+          return distance < 8 && Math.abs(rect.top + rect.height / 2 - y) < 1.5
+        })?.name || 'unattached'
+      }
+      return end(0, 'right') + ' -> ' + end(path.getTotalLength(), 'left')
+    })
+  }, stacked)
+  assert.deepEqual(actual.sort(), [...expected].sort())
+}
+
+async function checkScope(page) {
+  const scope = page.getByRole('radiogroup', { name: 'Lineage scope' })
+  await scope.waitFor()
+  const clipped = await scope.evaluate(host => [...host.querySelectorAll('button,button *')]
+    .some(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow === 'ellipsis'))
+  assert.equal(clipped, false, 'scope labels should fit')
+  const active = scope.getByRole('radio', { checked: true })
+  assert.equal(await active.innerText(), 'Direct')
+  assert.notEqual(await active.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
+}
+
+async function checkTheme(page, mode) {
+  const theme = page.locator('[data-astryx-theme="dbt-neutral"][data-astryx-scheme="' + mode + '"]').first()
+  await theme.waitFor({ state: 'attached' })
+  const orange = 'rgb(255, 105, 75)'
+  assert.match(await graph(page).evaluate(el => getComputedStyle(el).fontFamily), /Figtree/)
+  assert.ok(await page.evaluate(async () => {
+    await document.fonts.ready
+    return [...document.fonts].some(f => f.family.includes('Figtree') && f.status === 'loaded')
+  }), 'Figtree must be available offline')
+  const action = button(page, 'Open docs')
+  assert.equal(await action.evaluate(el => getComputedStyle(el).backgroundColor), orange)
+  assert.equal(await graph(page).locator('[data-resource][data-selected=true]').evaluate(el => getComputedStyle(el).borderColor), orange)
+  assert.equal(await page.locator('header nav [aria-current]').evaluate(el => getComputedStyle(el, '::after').backgroundColor), orange)
+}
+
+async function traceColumns(page) {
+  const initial = await coords(page)
+  const location = page.url()
+  await button(page, 'Trace fct_orders.order_id').press('Enter')
+  await checkGraph(page, 3, 2)
+  const orders = ['raw_orders.ID -> stg_orders.order_id', 'stg_orders.order_id -> fct_orders.order_id']
+  await checkColumnLinks(page, orders)
+  await page.getByLabel('Direct only').check()
+  await checkGraph(page, 2, 1)
+  await checkColumnLinks(page, [orders[1]])
+  await page.getByLabel('Direct only').uncheck()
+  await checkGraph(page, 3, 2)
+  await click(page, 'Trace stg_orders.order_id')
+  await checkGraph(page, 6, 5)
+  await click(page, 'Back to graph')
   await checkGraph(page, 7, 6)
+  assert.equal(await coords(page), initial)
+  assert.equal(await card(page, 'fct_orders').getAttribute('data-selected'), 'true')
+  assert.equal(page.url(), location)
+
+  await click(page, 'Trace fct_orders.credit_card_amount')
+  await checkGraph(page, 4, 5)
+  const paymentLinks = [
+    'raw_payments.PAYMENT_METHOD -> stg_payments.payment_method',
+    'raw_payments.AMOUNT -> stg_payments.AMOUNT',
+    'stg_payments.payment_method -> order_payments.credit_card_amount',
+    'stg_payments.AMOUNT -> order_payments.credit_card_amount',
+    'order_payments.credit_card_amount -> fct_orders.credit_card_amount',
+  ]
+  await checkColumnLinks(page, paymentLinks)
+  await click(page, 'SQL evidence')
+  assert.match(await modal(page).innerText(), /sum\(case when payment_method = 'credit_card' then amount/)
+  await page.keyboard.press('Escape')
+  await modal(page).waitFor({ state: 'hidden' })
+  await click(page, 'Open docs')
+  await click(page, 'Back to Lineage')
+  await checkGraph(page, 4, 5)
+  const node = await card(page, 'stg_payments').boundingBox()
+  await drag(page, node.x + 28, node.y + 19, 0, -70)
+  await checkColumnLinks(page, paymentLinks)
+  await click(page, 'Back to graph')
+  await checkGraph(page, 7, 6)
+  assert.equal(await coords(page), initial)
+  console.log('SQL column links, row endpoints, direct scope, navigation and evidence passed')
+}
+
+async function prepareOfflineSample() {
+  const page = await open()
+  await button(page, 'Open project').waitFor()
+  assert.equal(await page.locator('[data-resource]').count(), 0)
+  await page.locator('input[type=file]').setInputFiles(['data/manifest.json', 'data/catalog.json'])
+  await checkGraph(page, 7, 6)
+  await click(page, 'Project files')
+  const pending = page.waitForEvent('download')
+  await click(page, 'Save HTML')
+  await (await pending).saveAs(saved)
+  await page.close()
+  // The rest of the suite exercises the real portable export in isolation.
+  copyFileSync(saved, file)
+  unlinkSync(saved)
+  assert.deepEqual(readdirSync(folder), ['index.html'])
+  console.log('File picker and offline sample export passed')
+}
+
+async function desktop() {
+  const page = await open({ colorScheme: 'light' })
+  await checkGraph(page, 7, 6)
+  await checkTheme(page, 'light')
+  await click(page, 'Use dark mode')
+  await checkTheme(page, 'dark')
+  await click(page, 'Use light mode')
+  await checkTheme(page, 'light')
+  console.log('Astryx Neutral, offline fonts and dbt orange in both color modes passed')
   assert.ok(await page.evaluate(() => {
     const mark = document.querySelector('header img')
     return mark?.naturalWidth > 0 && mark.src.startsWith('data:image/svg+xml') &&
@@ -92,6 +213,8 @@ async function desktop() {
   }), 'inline header icon and favicon must match')
   const first = card(page, 'fct_orders')
   assert.match(await first.innerText(), /bank_transfer_amount/)
+  await checkScope(page)
+  await traceColumns(page)
   const a = await first.boundingBox()
   await drag(page, a.x + 40, a.y + 34, 26, 21)
   const b = await first.boundingBox()
@@ -230,6 +353,12 @@ async function desktop() {
   assert.ok((await model.boundingBox()).height > previewHeight)
   assert.equal(page.url(), address, 'viewing every column stays in lineage')
   await checkGraph(page, 2, 1)
+  await click(page, 'Trace dim_customers v1.email')
+  await checkGraph(page, 1, 0)
+  await page.getByText(/No SQL column links/).waitFor()
+  await click(page, 'Back to graph')
+  await checkGraph(page, 2, 1)
+  await model.getByText('total_order_amount', { exact: true }).waitFor()
   await click(page, 'Show fewer columns')
   await button(page, 'View all 10 columns').waitFor()
   assert.equal(await model.getByText('total_order_amount', { exact: true }).count(), 0)
@@ -249,10 +378,27 @@ async function desktop() {
 async function mobile() {
   const page = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' })
   await checkGraph(page, 7, 6)
+  await checkTheme(page, 'dark')
+  await checkScope(page)
   assert.ok(await card(page, 'count_active_customers').locator('strong').evaluate(el =>
     el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1))
   await button(page, 'Expand columns for stg_orders').tap()
   await button(page, 'Collapse columns for stg_orders').waitFor()
+  await checkGraph(page, 7, 6)
+  await button(page, 'Trace stg_orders.order_id').tap()
+  await checkGraph(page, 6, 5)
+  assert.ok(parseInt(await button(page, 'Zoom to 100%').innerText()) >= 80)
+  await checkColumnLinks(page, [
+    'raw_orders.ID -> stg_orders.order_id',
+    'stg_orders.order_id -> fct_orders.order_id',
+    'stg_orders.order_id -> customer_orders.number_of_orders',
+    'customer_orders.number_of_orders -> dim_customers v2.number_of_orders',
+    'dim_customers v2.number_of_orders -> dim_customers v1.number_of_orders',
+  ], true)
+  await button(page, 'SQL evidence').tap()
+  await modal(page).getByText('id as order_id', { exact: true }).waitFor()
+  await button(page, 'Close dialog').tap()
+  await button(page, 'Back to graph').tap()
   await checkGraph(page, 7, 6)
   await button(page, 'Collapse columns for stg_orders').tap()
   await card(page, 'stg_orders').tap()
@@ -270,6 +416,7 @@ async function mobile() {
     await page.setViewportSize({ width, height: 820 })
     await page.waitForTimeout(180)
     await checkGraph(page, 7, 6)
+    await checkScope(page)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
   await page.close()
@@ -361,6 +508,9 @@ async function portable() {
 }
 
 try {
+  await checkHosted(browser, file, saved)
+  unlinkSync(saved)
+  await prepareOfflineSample()
   await desktop()
   await mobile()
   await directLink()

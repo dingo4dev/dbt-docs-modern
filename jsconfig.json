@@ -3,10 +3,11 @@
     "target": "ESNext",
     "useDefineForClassFields": true,
     "module": "ESNext",
+    "jsx": "react-jsx",
     "resolveJsonModule": true,
     "allowJs": true,
     "moduleResolution": "Bundler",
     "isolatedModules": true
   },
-  "include": ["src/**/*.js", "src/**/*.vue", "scripts/**/*.mjs"]
+  "include": ["src/**/*.js", "src/**/*.ts", "src/**/*.tsx", "src/**/*.vue", "scripts/**/*.mjs"]
 }

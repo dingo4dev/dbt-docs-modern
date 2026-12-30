@@ -1,4 +1,5 @@
 // This module runs in both Node (build) and the browser (file import).
+export const manifestNames = ['manifest.json', 'metadata.json']
 const collections = [
   'nodes', 'sources', 'metrics', 'exposures', 'semantic_models', 'saved_queries', 'unit_tests'
 ]
@@ -63,11 +64,15 @@ export function mergeColumns(manifestColumns, catalogColumns) {
   ]
 }
 
+export function isCatalog(data) {
+  return record(data?.nodes) && !text(data.metadata?.dbt_schema_version).includes('/manifest/')
+}
+
 export function normalize(manifest, catalog = null) {
-  if (!record(manifest?.nodes) || manifest.metadata?.dbt_schema_version?.includes?.('/catalog/')) {
+  if (!record(manifest?.nodes) || text(manifest.metadata?.dbt_schema_version).includes('/catalog/')) {
     throw new Error('Choose a dbt manifest.json containing the project nodes.')
   }
-  if (catalog && (!record(catalog.nodes) || catalog.metadata?.dbt_schema_version?.includes?.('/manifest/'))) {
+  if (catalog && !isCatalog(catalog)) {
     throw new Error('The catalog file must be a dbt catalog.json.')
   }
   const meta = manifest.metadata || {}

@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { VueFlow, BaseEdge, MiniMap } from '@xyflow/vue'
 import { useWorkspace } from '../lib/workspace'
+import { columnTrace } from '../lib/columns'
 import { isTest } from '../lib/project'
 import { scopeItems, groupLayers, edgePath } from './lineage'
 import { useLayout } from './useLayout'
 import ResourceNode from './ResourceNode.vue'
 import Overview from './Overview.vue'
 import GraphToolbar from './GraphToolbar.vue'
+import TraceToolbar from './TraceToolbar.vue'
 import Inspector from './Inspector.vue'
 import ResourceList from '../components/ResourceList.vue'
 import Icon from '../components/Icon.vue'
@@ -15,10 +17,15 @@ import Modal from '../components/Modal.vue'
 
 const ws = useWorkspace()
 const stage = ref()
+const trace = ref(null)
+const direct = ref(false)
+const traced = computed(() => trace.value &&
+  columnTrace(ws.project, trace.value.id, trace.value.name, ws.filters, direct.value))
 const grouped = computed(() => ws.layout === 'layer')
 const subset = computed(() => scopeItems(ws.project, ws.focus, ws.scope, ws.filters))
-const graph = computed(() => grouped.value ? groupLayers(subset.value) : subset.value)
-const origin = computed(() => grouped.value ? graph.value.lookup.get(ws.focus) : ws.focus)
+const resources = computed(() => traced.value || subset.value)
+const graph = computed(() => grouped.value ? groupLayers(subset.value) : resources.value)
+const origin = computed(() => grouped.value ? graph.value.lookup.get(ws.focus) : (traced.value?.trace.id ?? ws.focus))
 const indexed = computed(() => new Map(graph.value.items.map(r => [r.id, r])))
 const picked = ref()
 const hovered = ref()
@@ -49,7 +56,8 @@ const flowEdges = computed({
   set: next => { if (!overview.value) edges.value = next },
 })
 
-watch([origin, () => ws.scope, grouped], () => {
+watch([() => ws.focus, () => ws.scope, grouped], () => {
+  clearTrace()
   picked.value = origin.value
   hovered.value = null
 }, { immediate: true })
@@ -59,7 +67,8 @@ watch(indexed, index => {
   hovered.value = null
 })
 
-const highlight = computed(() => hovered.value || (ws.scope === 'direct' && picked.value === origin.value ? null : picked.value))
+const highlight = computed(() => traced.value ? null :
+  hovered.value || (ws.scope === 'direct' && picked.value === origin.value ? null : picked.value))
 const connected = computed(() => {
   const ids = new Set()
   if (highlight.value) {
@@ -74,7 +83,24 @@ const connected = computed(() => {
   return ids
 })
 function strong(edge) {
-  return highlight.value && (edge.source === highlight.value || edge.target === highlight.value)
+  return !!traced.value || (highlight.value && (edge.source === highlight.value || edge.target === highlight.value))
+}
+function follow(id, name) {
+  if (trace.value?.id === id && trace.value.name === name) return
+  trace.value = { id, name, previous: trace.value?.previous ?? picked.value }
+  picked.value = id
+  hovered.value = null
+}
+function clearTrace() {
+  if (!trace.value) return
+  picked.value = trace.value.previous
+  trace.value = null
+  direct.value = false
+  panel.value = ''
+}
+function focus(id) {
+  clearTrace()
+  ws.center(id)
 }
 function select(id) {
   picked.value = id
@@ -119,7 +145,8 @@ function restore() {
 
 <template>
   <section :class="$style.graph" aria-label="Lineage workspace">
-    <GraphToolbar :compact="!!nodes[0]?.data.compact" @list="panel = 'list'" />
+    <TraceToolbar v-if="traced" v-model:direct="direct" :column="traced.trace" @back="clearTrace" @evidence="panel = 'evidence'" />
+    <GraphToolbar v-else :compact="!!nodes[0]?.data.compact" @list="panel = 'list'" />
     <div ref="stage" :class="$style.stage" :aria-busy="pending" @keydown.capture="keydown">
       <svg width="0" height="0" aria-hidden="true" :class="$style.defs">
         <defs>
@@ -144,7 +171,7 @@ function restore() {
         <template #node-resource="{ id, data }">
           <ResourceNode :data="data" :chosen="picked === id" :emphasis="hovered === id"
                         :faded="!!highlight && !connected.has(id) && picked !== id" :headings="headings"
-                        @toggle="toggle(id, $event)" />
+                        @toggle="toggle(id, $event)" @trace="follow(id, $event)" />
         </template>
         <template #edge-wire="edge">
           <BaseEdge :id="edge.id" :path="edgePath(edge)" :interaction-width="0"
@@ -166,11 +193,13 @@ function restore() {
       </div>
       <div v-if="nodes.length" :class="$style.counts" role="status">
         <span v-if="grouped">{{ graph.items.length }} layers · </span>
-        {{ subset.items.length }} {{ subset.items.length === 1 ? 'resource' : 'resources' }} ·
-        {{ subset.edges.length }} {{ subset.edges.length === 1 ? 'link' : 'links' }}
+        {{ resources.items.length }} {{ resources.items.length === 1 ? 'resource' : 'resources' }} ·
+        {{ resources.edges.length }} {{ traced ? 'column ' : '' }}{{ resources.edges.length === 1 ? 'link' : 'links' }}
       </div>
       <span v-if="overview" :class="$style.guide">Select a resource to zoom in</span>
-      <span v-if="nodes.length === 1 && !pending" :class="$style.hint">No other resources in this view</span>
+      <span v-if="nodes.length === 1 && !pending" :class="$style.hint">
+        {{ traced ? 'No SQL column links found with the current filters' : 'No other resources in this view' }}
+      </span>
       <div v-if="pending" :class="$style.loading" role="status">Arranging graph…</div>
       <button v-else-if="cycles" :class="$style.warning" @click="panel = 'list'"><Icon name="alert" />
         {{ grouped ? 'Links run both ways between layers' : 'Dependency cycle detected' }} · View list
@@ -183,8 +212,19 @@ function restore() {
         <button v-if="error" class="btn" @click="panel = 'list'">Browse resources</button>
       </div>
     </div>
-    <Inspector :item="selected" @members="panel = 'members'" @list="panel = 'list'" @connections="panel = 'connections'" />
-    <Modal v-if="panel" :title="panel === 'list' ? 'Visible resources' : selected?.title || 'Connections'" @close="panel = ''">
+    <Inspector :item="selected" @focus="focus" @members="panel = 'members'" @list="panel = 'list'" @connections="panel = 'connections'" />
+    <Modal v-if="panel === 'evidence' && traced" title="Column lineage · SQL evidence" wide @close="panel = ''">
+      <section :class="$style.list">
+        <p>Links follow SQL expressions that produce a column. Filters, joins and unsupported expressions can leave gaps.</p>
+        <p v-if="!traced.edges.length">No matching projection was found in the visible resources.</p>
+        <section v-for="(edge, i) in traced.edges" :key="i" :class="$style.evidence">
+          <h3>{{ indexed.get(edge.source).title }}.{{ edge.from }} → {{ indexed.get(edge.target).title }}.{{ edge.to }}</h3>
+          <small class="muted">{{ edge.compiled ? 'Compiled SQL' : 'Source SQL' }} · {{ indexed.get(edge.target).title }}</small>
+          <pre><code>{{ edge.expression }}</code></pre>
+        </section>
+      </section>
+    </Modal>
+    <Modal v-else-if="panel" :title="panel === 'list' ? 'Visible resources' : selected?.title || 'Connections'" @close="panel = ''">
       <div :class="$style.list">
         <template v-if="panel === 'connections' && selected">
           <p v-if="!connections.length">No direct connections among visible resources.</p>
@@ -197,7 +237,7 @@ function restore() {
           <p>Select a resource to focus the graph.</p>
           <ResourceList :items="selected.members" action="focus" :searchable="selected.members.length > 10" @navigate="panel = ''" />
         </template>
-        <ResourceList v-else :items="subset.items" :action="error ? 'docs' : 'inspect'" searchable @select="showItem" />
+        <ResourceList v-else :items="resources.items" :action="error ? 'docs' : 'inspect'" searchable @select="showItem" />
       </div>
     </Modal>
   </section>
@@ -242,6 +282,9 @@ function restore() {
 .list { padding: 16px 20px 20px; }
 .list section + section { margin-top: 22px; }
 .list h3 { margin-bottom: 6px; color: var(--accent); }
+.evidence { overflow-wrap: anywhere; }
+.evidence h3 { font-family: var(--mono); }
+.evidence pre { margin-top: var(--size-1); padding: var(--size-2); background: var(--canvas); border-radius: var(--round); white-space: pre-wrap; font-size: .85rem; }
 @media (max-width:700px) {
   .controls { left: 10px; bottom: 11px; }
   .counts { font-size: 11px; left: auto; right: 6px; bottom: auto; top: 3px; }

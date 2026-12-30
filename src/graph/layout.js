@@ -2,7 +2,7 @@ import dagre from '@dagrejs/dagre'
 
 // Only dimensions and IDs go to the worker. SQL, column text and the resource
 // index remain on the UI thread.
-export function arrange({ nodes, edges, origin, vertical, compact, fan }) {
+export function arrange({ nodes, edges, origin, vertical, compact, fan, stacked }) {
   const graph = new dagre.graphlib.Graph()
   graph.setGraph({
     rankdir: vertical ? 'TB' : 'LR',
@@ -22,6 +22,20 @@ export function arrange({ nodes, edges, origin, vertical, compact, fan }) {
     const p = graph.node(keys.get(n.id))
     return { id: n.id, x: p.x - n.width / 2, y: p.y - n.height / 2, width: n.width, height: n.height }
   })
+  if (stacked) {
+    // Keep Dagre's dependency order. Alternate sides by rank so the two
+    // arrows meeting at a column remain visually distinct on a phone.
+    let top = 0, rank, side = 'left'
+    for (const p of [...positions].sort((a, b) => a.x - b.x || a.y - b.y)) {
+      if (rank !== p.x) {
+        rank = p.x
+        side = side === 'left' ? 'right' : 'left'
+      }
+      Object.assign(p, { x: 0, y: top, side })
+      top += p.height + 18
+    }
+    return { positions, lanes: [], cycles }
+  }
   const indexed = new Map(positions.map(p => [p.id, p]))
   const lanes = edges.map(edge => {
     const points = graph.edge(keys.get(edge.source), keys.get(edge.target)).points

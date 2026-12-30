@@ -1,57 +1,8 @@
 :root {
-  color-scheme: light;
-  --paper: oklch(99.95% .001 80);
-  --canvas: oklch(97.8% .004 90);
-  --subtle: oklch(95.6% .004 80);
-  --hover: oklch(93.8% .006 80);
-  --line: oklch(90% .007 85);
-  --edge: oklch(81% .008 95);
-  --dot: oklch(90% .007 95);
-  --wire: oklch(65% .015 120);
-  --ink: oklch(23% .009 80);
-  --soft: oklch(46% .012 85);
-  --quiet: oklch(50% .012 85);
-  --amber: oklch(64% .183 44);
-  --accent: oklch(48% .154 43);
-  --tint: oklch(96% .033 66);
-  --sage: oklch(44% .088 170);
-  --violet: oklch(48% .12 300);
-  --blue: oklch(44% .112 240);
-  --warn: oklch(45% .16 30);
-  --raised: 0 8px 25px #30251114, 0 2px 5px #3025110a;
-  --small-shadow: 0 1px 3px #30251114;
-  --round: 6px;
-  --motion: 160ms cubic-bezier(.25,1,.5,1);
-  --sans: "Plus Jakarta Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
-  font: 400 15px/1.45 var(--sans);
-  color: var(--ink);
-  background: var(--paper);
+  color-scheme: light dark;
+  font-size: 93.75%;
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: oklch(25% .006 265);
-  --canvas: oklch(20.5% .005 265);
-  --subtle: oklch(29% .007 265);
-  --hover: oklch(32% .009 265);
-  --line: oklch(34% .009 265);
-  --edge: oklch(43% .012 265);
-  --dot: oklch(29% .009 265);
-  --wire: oklch(62% .012 260);
-  --ink: oklch(95% .004 75);
-  --soft: oklch(77% .009 80);
-  --quiet: oklch(71% .01 80);
-  --amber: oklch(74% .157 50);
-  --accent: oklch(81% .124 59);
-  --tint: oklch(32% .039 51);
-  --sage: oklch(79% .098 168);
-  --violet: oklch(78% .112 300);
-  --blue: oklch(78% .11 234);
-  --warn: oklch(78% .124 35);
-  --raised: 0 8px 25px #0003, 0 2px 8px #0002;
-  --small-shadow: 0 1px 4px #0002;
 }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 body, h1, h2, h3, h4, p, pre, dl, dd { margin: 0; }
@@ -62,11 +13,13 @@ h1 { font-size: 1.5rem; letter-spacing: -.045em; line-height: 1.3; font-weight: 
 h2 { font-size: 1.1rem; line-height: 1.4; font-weight: 620; letter-spacing: -.025em; }
 h3 { font-size: .93rem; line-height: 1.4; font-weight: 620; }
 code, pre, kbd { font-family: var(--mono); }
-button, input, select, textarea { font: inherit; color: inherit; }
-button, select, summary, label:has(input[type="checkbox"]) { cursor: pointer; }
-button { padding: 0; border: 0; margin: 0; background: transparent; text-align: left; }
+@layer reset {
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button, select, summary, label:has(input[type="checkbox"]) { cursor: pointer; }
+  button { padding: 0; border: 0; margin: 0; background: transparent; text-align: left; }
+}
 button:disabled { cursor: default; opacity: .5; }
-:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-icon-accent); outline-offset: 2px; }
 ::selection { background: color-mix(in srgb, var(--amber) 25%, transparent); }
 input[type="checkbox"] { margin: 0; width: 15px; height: 15px; accent-color: var(--accent); }
 input[type="search"], select {
@@ -82,8 +35,11 @@ input[type="search"]::placeholder { color: var(--quiet); }
 }
 .btn:enabled:hover, .btn[aria-expanded="true"] { background: var(--subtle); color: var(--ink); }
 .btn.outline { border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
-.btn.primary { background: var(--ink); color: var(--paper); }
-.btn.primary:enabled:hover { background: var(--ink); color: var(--paper); opacity: .88; }
+.btn.primary { background: var(--color-accent); color: var(--color-on-accent); font-weight: 650; }
+.btn.primary:enabled:hover {
+  background: color-mix(in srgb, var(--color-accent), var(--color-on-dark) 13%);
+  color: var(--color-on-accent);
+}
 .btn.icon { min-width: 35px; width: 35px; padding: 0; }
 .btn.star[aria-pressed="true"] { color: var(--accent); }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

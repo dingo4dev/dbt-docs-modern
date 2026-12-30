@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watchEffect } from 'vue'
 import { useWorkspace, scopes, layouts } from '../lib/workspace'
 import { isTest, plural } from '../lib/project'
 import Icon from '../components/Icon.vue'
@@ -8,6 +8,16 @@ import Popover from '../components/Popover.vue'
 defineProps({ compact: Boolean })
 defineEmits(['list'])
 const ws = useWorkspace()
+const scopeControl = inject('scopeControl')
+const scopeHost = ref()
+watchEffect(() => {
+  if (scopeHost.value) scopeControl({
+    host: scopeHost.value, value: ws.scope, options: scopes,
+    change: key => ws.lineage(ws.focus, key),
+  })
+}, { flush: 'post' })
+onBeforeUnmount(() => scopeControl(null))
+
 const focus = computed(() => ws.project.byId.get(ws.focus))
 const counts = new Map()
 for (const item of ws.project.items) counts.set(item.kind, (counts.get(item.kind) || 0) + 1)
@@ -29,10 +39,7 @@ function exclude(kind) {
         <span class="ellipsis">{{ focus.title }}</span><Icon name="down" :size="14" />
       </button>
     </div>
-    <div :class="$style.scopes" role="group" aria-label="Lineage scope">
-      <button v-for="(name, key) in scopes" :key="key" :aria-pressed="ws.scope === key"
-              @click="ws.lineage(ws.focus, key)">{{ name }}</button>
-    </div>
+    <section ref="scopeHost" :class="$style.scopeHost"></section>
     <div :class="$style.tools">
       <Popover class="btn outline" label="Graph layout">
         <template #trigger>
@@ -77,23 +84,18 @@ function exclude(kind) {
 .title > span { color: var(--edge); font-size: 20px; }
 .pick { display: flex; gap: 8px; align-items: center; font: 550 14px var(--mono); min-width: 0; min-height: 35px; }
 .pick:hover, .pick svg { color: var(--soft); }
-.scopes { display: flex; align-items: center; gap: 3px; padding: 3px; border-radius: 7px; background: var(--subtle); }
-.scopes button { padding: 0 14px; line-height: 1.2; height: 29px; text-align: center; font-size: 13px; font-weight: 520; color: var(--soft); border-radius: 5px; white-space: nowrap; }
-.scopes button:hover { color: var(--ink); }
-.scopes button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: var(--small-shadow); }
+.scopeHost { flex: 0 0 19rem; min-width: 0; }
 .tools { display: flex; align-items: center; gap: 4px; }
 .section { padding: 8px 9px; }
 .tools .active { color: var(--accent); background: var(--tint); }
 .tools .active b { font: 600 12px var(--mono); }
 @media (max-width: 960px) {
   .filters span { display: none; }
-  .scopes button { padding-inline: 10px; }
   .toolbar { gap: 13px; }
 }
 @media (max-width: 805px) {
   .toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; row-gap: 7px; padding-block: 8px; }
-  .scopes { grid-column: 1 / -1; grid-row: 2; }
-  .scopes button { flex: 1; }
+  .scopeHost { grid-column: 1 / -1; grid-row: 2; }
   .title { gap: 8px; }
   .pick { font-size: 13px; }
   .tools { gap: 1px; }
@@ -108,6 +110,6 @@ function exclude(kind) {
   .tools > button:first-child span { display: none; }
 }
 @media (pointer:coarse) {
-  .pick, .scopes button, .tools > button { min-height: 44px; min-width: 44px; }
+  .pick, .tools > button { min-height: 44px; min-width: 44px; }
 }
 </style>

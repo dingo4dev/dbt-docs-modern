@@ -1,10 +1,11 @@
 <script setup>
-import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { inject, onMounted, onBeforeUnmount, ref } from 'vue'
 import Icon from './Icon.vue'
 
 defineProps({ title: String, wide: Boolean })
 const emit = defineEmits(['close'])
 const element = ref()
+const dialogHost = inject('dialogHost')
 onMounted(() => {
   element.value.showModal()
   element.value.querySelector('[data-autofocus]')?.focus()
@@ -19,7 +20,7 @@ function outside(event) {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport :to="dialogHost">
     <dialog ref="element" :class="[$style.modal, wide && $style.wide]" :aria-label="title"
             @cancel.prevent="emit('close')" @click="outside">
       <header>

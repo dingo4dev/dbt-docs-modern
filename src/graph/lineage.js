@@ -56,8 +56,14 @@ export const headerHeight = 68
 export const fieldLimit = 9
 export const expandedLimit = 16
 export const rowHeight = 26
+export const traceRowHeight = 36
+export const stackedHeader = 36
 export function dimensions(item, expanded, compact) {
-  const count = expanded ? item.columns.length : 0
+  if (item.tracing) {
+    const header = compact ? stackedHeader : headerHeight
+    return { id: item.id, width: 246, height: header + 13 + item.columns.length * traceRowHeight, full: true }
+  }
+  const count = expanded ? (item.graphColumns || item.columns).length : 0
   const full = expanded === 'all'
   const width = compact ? 168 : count ? 296 : Math.max(226, Math.min(295, item.title.length * 8 + 32))
   const rows = Math.min(count, full ? expandedLimit : fieldLimit)
@@ -80,6 +86,8 @@ export function fitBounds(nodes, width, height, mini) {
     y1 = Math.max(y1, node.position.y + node.height)
   }
   const pad = width < 680 ? 12 : Math.min(58, width * .04)
+  // The stacked view routes between column rows outside the sides of the cards.
+  if (nodes[0].data.stacked) { x0 -= 50; x1 += 50 }
   const top = Math.min(30, height * .055)
   const bottom = Math.min(height * .21, mini ? 94 : 65)
   const zoom = Math.max(.005, Math.min(1.25, (width - 2 * pad) / (x1 - x0), (height - top - bottom) / (y1 - y0)))
@@ -123,6 +131,15 @@ export function edgePath(edge) {
   let [a, b] = vertical ? [sourceY, sourceX] : [sourceX, sourceY]
   const [x, y] = vertical ? [targetY, targetX] : [targetX, targetY]
   let d = 'M' + point(a, b)
+  if (data.side) {
+    const sign = data.side === 'right' ? 1 : -1
+    const outside = sign * (Math.max(sign * a, sign * x) + 22 + 9 * data.lane)
+    const r = Math.min(10, Math.abs(y - b) / 2)
+    const corner = outside - sign * r
+    const offset = Math.sign(y - b) * r
+    return d + ' H' + corner + ' Q' + outside + ',' + b + ' ' + outside + ',' + (b + offset) +
+      ' V' + (y - offset) + ' Q' + outside + ',' + y + ' ' + corner + ',' + y + ' H' + x
+  }
   if (bypass && x - a > 90) {
     return d + ' v18 H' + bypass + ' V' + (x - 14) + ' H' + y + ' V' + x
   }

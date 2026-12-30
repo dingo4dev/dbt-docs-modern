@@ -21,6 +21,7 @@ const keyOr = (obj, value, fallback) => Object.hasOwn(obj, value) ? value : fall
 
 export function provideWorkspace(project, reset) {
   const pref = window.matchMedia('(prefers-color-scheme: dark)')
+  const setMode = inject('setMode')
   const state = reactive({
     project: markRaw(project),
     page: 'lineage',
@@ -129,7 +130,11 @@ export function provideWorkspace(project, reset) {
 
   if (reset) navigate('lineage', {}, true)
   else route()
-  watch(() => state.dark, dark => document.documentElement.dataset.theme = dark ? 'dark' : 'light', { immediate: true })
+  watch(() => state.dark, dark => {
+    const mode = dark ? 'dark' : 'light'
+    document.documentElement.dataset.theme = mode
+    setMode(mode)
+  }, { immediate: true })
   onMounted(() => {
     window.addEventListener('hashchange', route)
     window.addEventListener('keydown', keyboard)

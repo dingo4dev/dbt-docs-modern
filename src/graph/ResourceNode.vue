@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 import { Handle } from '@xyflow/vue'
 import Icon from '../components/Icon.vue'
-import { expandedLimit, fieldLimit, rowHeight } from './lineage'
+import { expandedLimit, fieldLimit, rowHeight, stackedHeader, traceRowHeight } from './lineage'
 import { isTest, kindName } from '../lib/project'
 
 const props = defineProps({ data: Object, chosen: Boolean, emphasis: Boolean, faded: Boolean, headings: Boolean })
-const emit = defineEmits(['toggle'])
+const emit = defineEmits(['toggle', 'trace'])
 const item = computed(() => props.data.item)
 const fields = computed(() => props.data.full ? item.value.columns : item.value.columns.slice(0, fieldLimit))
+const scrolling = computed(() => !item.value.tracing && fields.value.length > expandedLimit)
 const label = computed(() => {
   const r = item.value
   if (r.members) return r.members.length + (r.members.length === 1 ? ' resource' : ' resources')
@@ -34,19 +35,20 @@ function symbol(type) {
       {{ data.heading.label }} <span>{{ data.heading.count }}</span>
     </div>
     <Handle v-for="port in data.ports" :key="port.id" v-bind="port" :is-connectable="false" :class="$style.port" />
-    <div :class="$style.head">
-      <div :class="$style.meta">
+    <div :class="$style.head" :style="data.stacked && { height: stackedHeader - 2 + 'px' }">
+      <div v-if="!data.stacked" :class="$style.meta">
         <Icon v-if="!data.expanded" :name="['view','ephemeral'].includes(item.mat) ? item.mat : item.kind"
               class="type-icon" :data-kind="item.kind" :size="15" />
         <span class="ellipsis">{{ label }}</span>
-        <span v-if="data.expanded">· {{ item.columns.length }} {{ item.columns.length === 1 ? 'column' : 'columns' }}</span>
+        <span v-if="item.tracing">· {{ item.columns.length }} in trace</span>
+        <span v-else-if="data.expanded">· {{ item.columns.length }} {{ item.columns.length === 1 ? 'column' : 'columns' }}</span>
         <Icon v-if="chosen" name="check" :size="14" />
         <Icon v-else-if="data.origin" name="focus" :size="14" />
       </div>
       <strong class="ellipsis" :title="item.title"><template v-if="data.compact">
         <template v-for="(part, i) in item.title.split(/(?<=[_.])/)" :key="i"><wbr v-if="i">{{ part }}</template>
       </template><template v-else>{{ item.title }}</template></strong>
-      <button v-if="item.columns.length" class="nodrag nopan" :class="$style.disclose"
+      <button v-if="item.columns.length && !item.tracing" class="nodrag nopan" :class="$style.disclose"
               :aria-label="(data.expanded ? 'Collapse' : 'Expand') + ' columns for ' + item.title"
               :aria-expanded="data.expanded" :title="data.expanded ? 'Collapse columns' : 'Expand columns'"
               @click.stop="emit('toggle', !data.expanded)" @dblclick.stop @keydown.stop>
@@ -54,17 +56,22 @@ function symbol(type) {
       </button>
     </div>
     <div v-if="data.expanded" :class="$style.columns">
-      <div :class="fields.length > expandedLimit && 'nodrag nopan nowheel'"
-           :style="{ maxHeight: expandedLimit * rowHeight + 'px', overflow: 'auto', '--row-height': rowHeight + 'px' }">
-        <div v-for="(col, i) in fields" :key="i" :class="$style.column"
-             :title="col.name + (col.type ? ' · ' + col.type : '')">
+      <div :class="scrolling && 'nodrag nopan nowheel'"
+           :style="{ maxHeight: scrolling ? expandedLimit * rowHeight + 'px' : null, overflow: scrolling ? 'auto' : null,
+                     '--row-height': (item.tracing ? traceRowHeight : rowHeight) + 'px' }">
+        <button v-for="(col, i) in fields" :key="i" class="nodrag nopan" :class="$style.column"
+                :data-field="col.name" :aria-pressed="data.selectedField === col.name"
+                :aria-label="'Trace ' + item.title + '.' + col.name"
+                :title="'Trace ' + col.name + (col.type ? ' · ' + col.type : '') + (col.inferred ? ' · From SQL' : '')"
+                @click.stop="emit('trace', col.name)" @dblclick.stop @keydown.stop>
           <Icon v-if="symbol(col.type) === 'date'" name="date" :size="14" />
           <span v-else :class="$style.symbol">{{ symbol(col.type) }}</span>
           <span class="ellipsis">{{ col.name }}</span>
-          <span class="sr">{{ col.type }}</span>
-        </div>
+          <small v-if="col.inferred">SQL</small>
+          <Icon name="lineage" :class="$style.trace" :size="14" />
+        </button>
       </div>
-      <button v-if="item.columns.length > fieldLimit" class="nodrag nopan" :class="$style.more"
+      <button v-if="!item.tracing && item.columns.length > fieldLimit" class="nodrag nopan" :class="$style.more"
               :aria-expanded="data.full" @click.stop="emit('toggle', data.full ? true : 'all')" @dblclick.stop @keydown.stop>
         {{ data.full ? 'Show fewer columns' : 'View all ' + item.columns.length + ' columns' }}
         <Icon :name="data.full ? 'up' : 'down'" :size="14" />
@@ -105,8 +112,12 @@ function symbol(type) {
 .expanded .head { flex-direction: column-reverse; border-radius: 5px 5px 0 0; }
 .expanded .head strong { font-size: 16px; }
 .columns { padding: 6px 0; border-top: 1px solid var(--line); }
-.column { display: flex; align-items: center; gap: 9px; height: var(--row-height); padding: 0 14px; font: 12.5px var(--mono); }
-.column:hover { background: var(--subtle); }
+.column { display: flex; align-items: center; width: 100%; gap: 9px; height: var(--row-height); padding: 0 14px; font: 12.5px var(--mono); }
+.column:hover, .column:focus-visible, .column[aria-pressed="true"] { background: var(--tint); color: var(--accent); }
+.column:focus-visible { outline-offset: -2px; }
+.column small { font: 10px var(--sans); color: var(--quiet); }
+.column .trace { margin-left: auto; opacity: .32; }
+.column:is(:hover,:focus-visible,[aria-pressed="true"]) .trace { opacity: 1; color: var(--accent); }
 .column svg, .symbol { width: 16px; flex-shrink: 0; color: var(--soft); text-align: center; font-size: 11px; }
 .more { display: flex; align-items: center; gap: 6px; width: 100%; height: 34px; color: var(--accent); font-size: 12px; padding-inline: 15px; }
 .more:hover { background: var(--subtle); }

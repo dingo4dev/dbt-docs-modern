@@ -10,13 +10,16 @@ const project = shallowRef(null)
 const serial = ref(0)
 const busy = ref(true)
 const error = ref('')
+const catalogWarning = ref('')
+const localFile = location.protocol === 'file:'
 const manage = ref(false)
 const picker = ref()
 
 onMounted(async () => {
   try {
-    const initial = await startProject()
-    if (initial) project.value = buildProject(initial)
+    const { data, warning } = await startProject()
+    if (data) project.value = buildProject(data)
+    catalogWarning.value = warning || ''
   } catch (e) {
     error.value = e.message
   } finally { busy.value = false }
@@ -29,6 +32,7 @@ async function load(files) {
   try {
     const next = buildProject(await fromFiles(files))
     project.value = next
+    catalogWarning.value = ''
     serial.value++
     manage.value = false
   } catch (e) {
@@ -50,7 +54,8 @@ async function load(files) {
     <h1>Material Docs</h1>
     <p v-if="busy">Opening project…</p>
     <template v-else>
-      <p>Select or drop <code>manifest.json</code> and, if available, <code>catalog.json</code> together. Your files stay in this browser.</p>
+      <p v-if="localFile">To load the dbt files automatically, serve this folder over HTTP. When opening the HTML from disk, choose the files below.</p>
+      <p>Select or drop <code>manifest.json</code> (or <code>metadata.json</code>) and the optional <code>catalog.json</code> together. Your files stay in this browser.</p>
       <p v-if="error" role="alert" :class="$style.error">{{ error }}</p>
       <button class="btn primary" @click="picker.click()"><Icon name="folder" /> Open project</button>
     </template>
@@ -64,6 +69,7 @@ async function load(files) {
         <span v-if="project.data.adapter"> · {{ project.data.adapter }}</span>
       </p>
       <p>{{ project.data.catalog ? 'Catalog included' : 'Manifest only. Database metadata may be unavailable.' }}</p>
+      <p v-if="catalogWarning" role="status" :class="$style.error">{{ catalogWarning }}</p>
       <p v-if="project.unresolved" :class="$style.error">{{ project.unresolved }} unresolved dependencies. See each resource’s Dependencies tab.</p>
       <div class="separator"></div>
       <h3>Open another project</h3>

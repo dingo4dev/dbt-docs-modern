@@ -1,6 +1,6 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { normalize, serialize } from '../src/lib/artifacts.js'
+import { manifestNames, normalize, serialize } from '../src/lib/artifacts.js'
 
 export function readProject(directory) {
   function read(file) {
@@ -11,7 +11,7 @@ export function readProject(directory) {
       throw new Error('Unable to read ' + path + '. ' + error.message)
     }
   }
-  const manifest = read('manifest.json')
+  const manifest = read(manifestNames.find(name => existsSync(join(directory, name))) || manifestNames[0])
   const catalog = existsSync(join(directory, 'catalog.json')) ? read('catalog.json') : null
   return normalize(manifest, catalog)
 }
@@ -41,8 +41,15 @@ export function collectNotices() {
       for (const folder of packages) {
         const filename = readdirSync(folder).find(name => /^licen[cs]e(\.(md|txt))?$/i.test(name))
         const pkg = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
-        if (!filename) throw new Error('Missing distribution notice for ' + pkg.name)
-        licenses.add(pkg.name + ' ' + pkg.version + '\n\n' + readFileSync(join(folder, filename), 'utf8').trim())
+        // These MIT packages omit the license files shipped in their upstream repositories.
+        const upstream = pkg.name.startsWith('@astryxdesign/') ? 'astryx' : pkg.name === '@stylexjs/stylex' ? 'stylex' : null
+        const path = filename ? join(folder, filename)
+          : upstream && pkg.license === 'MIT' && new URL('./' + upstream + '-LICENSE.txt', import.meta.url)
+        if (!path) throw new Error('Missing distribution notice for ' + pkg.name)
+        licenses.add(pkg.name + ' ' + pkg.version + '\n\n' + readFileSync(path, 'utf8').trim())
+        if (pkg.name === '@astryxdesign/theme-neutral') {
+          licenses.add('Figtree\n\n' + readFileSync(join(folder, 'fonts/figtree.LICENSE.txt'), 'utf8').trim())
+        }
       }
       return [...licenses].sort().join('\n\n')
     },

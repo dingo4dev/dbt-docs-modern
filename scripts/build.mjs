@@ -7,10 +7,15 @@ import { readProject, collectNotices, embed } from './pack.mjs'
 import { serialize } from '../src/lib/artifacts.js'
 
 const { values } = parseArgs({
-  options: { artifacts: { type: 'string' }, viewer: { type: 'boolean' }, out: { type: 'string' } },
+  options: {
+    artifacts: { type: 'string' }, viewer: { type: 'boolean' },
+    out: { type: 'string' },
+  },
 })
 if (values.viewer && values.artifacts) throw new Error('Choose either --viewer or --artifacts.')
-const data = values.viewer ? null : readProject(values.artifacts || 'data')
+// The default index is a drop-in replacement for the file in dbt's target/.
+// Only an explicit --artifacts export should pin a project in the HTML.
+const data = values.artifacts ? readProject(values.artifacts) : null
 const target = resolve(values.out || 'dist/index.html')
 if (!target.endsWith('.html') || target === resolve('index.html')) {
   throw new Error('Choose an HTML output path other than the source index.html.')

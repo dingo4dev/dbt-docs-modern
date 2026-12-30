@@ -31,6 +31,11 @@ export default defineConfig({
     cssCodeSplit: false,
     outDir: 'dist',
     rollupOptions: {
+      onLog(level, log, handler) {
+        // This app is entirely client-side. React's server boundary hint is redundant.
+        if (log.code === 'MODULE_LEVEL_DIRECTIVE' && log.message.includes('"use client"')) return
+        handler(level, log)
+      },
       output: {
         inlineDynamicImports: true
       }

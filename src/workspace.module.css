@@ -1,0 +1,30 @@
+/* Vue Flow, the catalog and the dialogs share the Astryx theme. */
+.workspace {
+  --paper: var(--color-background-surface);
+  --canvas: var(--color-background-body);
+  --subtle: var(--color-background-muted);
+  --hover: var(--color-overlay-hover);
+  --line: var(--color-border);
+  --edge: var(--color-border-emphasized);
+  --dot: var(--color-border);
+  --wire: var(--color-data-neutral);
+  --ink: var(--color-text-primary);
+  --soft: var(--color-text-secondary);
+  --quiet: var(--color-icon-secondary);
+  --amber: var(--color-accent);
+  --accent: var(--color-text-accent);
+  --tint: var(--color-accent-muted);
+  --sage: var(--color-text-teal);
+  --violet: var(--color-text-purple);
+  --blue: var(--color-text-blue);
+  --warn: var(--color-text-error);
+  --round: var(--radius-inner);
+  --small-shadow: var(--shadow-low);
+  --raised: var(--shadow-med);
+  --motion: var(--duration-fast) ease-out;
+  --sans: var(--font-family-body);
+  --mono: var(--font-family-code);
+  color: var(--ink);
+  background: var(--paper);
+  font: 400 1rem/1.45 var(--sans);
+}
