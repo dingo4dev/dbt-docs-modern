@@ -1,0 +1,259 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { VueFlow, BaseEdge, MiniMap } from '@xyflow/vue'
+import { useWorkspace } from '../lib/workspace'
+import { isTest } from '../lib/project'
+import { scopeItems, groupLayers, edgePath } from './lineage'
+import { useLayout } from './useLayout'
+import ResourceNode from './ResourceNode.vue'
+import Overview from './Overview.vue'
+import GraphToolbar from './GraphToolbar.vue'
+import Inspector from './Inspector.vue'
+import ResourceList from '../components/ResourceList.vue'
+import Icon from '../components/Icon.vue'
+import Modal from '../components/Modal.vue'
+
+const ws = useWorkspace()
+const stage = ref()
+const grouped = computed(() => ws.layout === 'layer')
+const subset = computed(() => scopeItems(ws.project, ws.focus, ws.scope, ws.filters))
+const graph = computed(() => grouped.value ? groupLayers(subset.value) : subset.value)
+const origin = computed(() => grouped.value ? graph.value.lookup.get(ws.focus) : ws.focus)
+const indexed = computed(() => new Map(graph.value.items.map(r => [r.id, r])))
+const picked = ref()
+const hovered = ref()
+const panel = ref('')
+const selected = computed(() => indexed.value.get(picked.value))
+const connections = computed(() => {
+  const r = selected.value
+  const allowed = n => !isTest(n) && (ws.filters.hidden || !n.hidden)
+  return [
+    ['Upstream', r.up.filter(allowed)], ['Downstream', r.down.filter(allowed)],
+    ['Test definitions', r.tests],
+  ].filter(([, items]) => items.length)
+})
+
+const {
+  nodes, edges, pending, error, viewport, generation, cycles,
+  minimap, headings, api, init, fit, reset, drag, toggle,
+} = useLayout(ws, stage, graph, origin)
+
+const overview = computed(() => nodes.value.length > 300 && viewport.value.zoom < .4)
+const empty = []
+const flowNodes = computed({
+  get: () => overview.value ? empty : nodes.value,
+  set: next => { if (!overview.value) nodes.value = next },
+})
+const flowEdges = computed({
+  get: () => overview.value ? empty : edges.value,
+  set: next => { if (!overview.value) edges.value = next },
+})
+
+watch([origin, () => ws.scope, grouped], () => {
+  picked.value = origin.value
+  hovered.value = null
+}, { immediate: true })
+watch(() => ws.page, () => { panel.value = ''; hovered.value = null })
+watch(indexed, index => {
+  if (!index.has(picked.value)) picked.value = index.has(origin.value) ? origin.value : null
+  hovered.value = null
+})
+
+const highlight = computed(() => hovered.value || (ws.scope === 'direct' && picked.value === origin.value ? null : picked.value))
+const connected = computed(() => {
+  const ids = new Set()
+  if (highlight.value) {
+    for (const e of graph.value.edges) {
+      if (e.source === highlight.value || e.target === highlight.value) {
+        ids.add(e.source)
+        ids.add(e.target)
+      }
+    }
+    ids.add(highlight.value)
+  }
+  return ids
+})
+function strong(edge) {
+  return highlight.value && (edge.source === highlight.value || edge.target === highlight.value)
+}
+function select(id) {
+  picked.value = id
+}
+function open(id) {
+  if (grouped.value) {
+    select(id)
+    panel.value = 'members'
+  } else ws.docs(id)
+}
+function keydown(event) {
+  if (![' ', 'Enter'].includes(event.key) || event.target.closest('button')) return
+  const el = event.target.closest('.vue-flow__node')
+  if (!el) return
+  event.preventDefault()
+  event.stopPropagation()
+  const id = el.querySelector('[data-resource]')?.dataset.resource
+  if (!id) return
+  if (event.key === 'Enter' && picked.value === id) open(id)
+  else select(id)
+}
+function showItem(item) {
+  const id = grouped.value && !item.members ? graph.value.lookup.get(item.id) : item.id
+  select(id)
+  panel.value = ''
+  const n = nodes.value.find(n => n.id === id)
+  if (n) api.value?.setCenter(n.position.x + n.width / 2, n.position.y + n.height / 2,
+    { zoom: Math.max(viewport.value.zoom, .98) })
+}
+function miniColor(node) {
+  if (node.id === picked.value) return 'var(--amber)'
+  return 'var(--edge)'
+}
+function restore() {
+  ws.clearFilters()
+  const r = ws.project.byId.get(ws.focus)
+  if (r?.hidden) ws.filters.hidden = true
+  if (r && isTest(r)) ws.filters.tests = true
+  reset()
+}
+</script>
+
+<template>
+  <section :class="$style.graph" aria-label="Lineage workspace">
+    <GraphToolbar :compact="!!nodes[0]?.data.compact" @list="panel = 'list'" />
+    <div ref="stage" :class="$style.stage" :aria-busy="pending" @keydown.capture="keydown">
+      <svg width="0" height="0" aria-hidden="true" :class="$style.defs">
+        <defs>
+          <marker v-for="tone in ['wire', 'amber']" :id="'end-' + tone" :key="tone" viewBox="0 0 9 8"
+                  refX="9" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 0L9 4 0 8Z" :fill="'var(--' + tone + ')'" />
+          </marker>
+        </defs>
+      </svg>
+      <VueFlow v-if="nodes.length" :key="generation" v-model:nodes="flowNodes" v-model:edges="flowEdges"
+               :default-viewport="viewport" :min-zoom=".005" :max-zoom="3.5" :color-mode="ws.dark ? 'dark' : 'light'"
+               :nodes-connectable="false" :delete-key-code="null" :edges-focusable="false"
+               :select-nodes-on-drag="false" :zoom-on-double-click="false" :only-render-visible-elements="nodes.length > 300"
+               @init="init" @viewport-change="viewport = $event" @node-drag-stop="drag"
+               @node-click="select($event.node.id)" @node-double-click="open($event.node.id)"
+               @node-mouse-enter="hovered = $event.node.id" @node-mouse-leave="hovered = null"
+               @pane-click="select(indexed.has(origin) ? origin : null)">
+        <template #zoom-pane>
+          <Overview v-if="overview" :nodes="nodes" :edges="edges" :selected="picked"
+                    :labels="viewport.zoom > .22" @inspect="showItem" />
+        </template>
+        <template #node-resource="{ id, data }">
+          <ResourceNode :data="data" :chosen="picked === id" :emphasis="hovered === id"
+                        :faded="!!highlight && !connected.has(id) && picked !== id" :headings="headings"
+                        @toggle="toggle(id, $event)" />
+        </template>
+        <template #edge-wire="edge">
+          <BaseEdge :id="edge.id" :path="edgePath(edge)" :interaction-width="0"
+                    :marker-end="strong(edge) ? 'url(#end-amber)' : 'url(#end-wire)'"
+                    :style="{ stroke: strong(edge) ? 'var(--amber)' : 'var(--wire)', strokeWidth: strong(edge) ? 2.3 : 1.55,
+                              strokeLinejoin: 'round', opacity: highlight && !strong(edge) ? .64 : 1 }" />
+        </template>
+        <MiniMap v-if="minimap && !overview" pannable zoomable :width="134" :height="75" :node-color="miniColor"
+                 :node-border-radius="5" bg-color="var(--paper)" mask-color="color-mix(in srgb, var(--line) 62%, transparent)" />
+      </VueFlow>
+      <div v-if="nodes.length" :class="$style.controls" role="group" aria-label="Graph controls">
+        <button aria-label="Zoom out" title="Zoom out" @click="api?.zoomOut()"><Icon name="minus" :size="17" /></button>
+        <button aria-label="Zoom to 100%" title="Zoom to 100%" @click="api?.zoomTo(1)">{{ Math.round(viewport.zoom * 100) }}%</button>
+        <button aria-label="Zoom in" title="Zoom in" @click="api?.zoomIn()"><Icon name="plus" :size="17" /></button>
+        <button aria-label="Fit graph" title="Fit graph" @click="fit"><Icon name="fit" :size="18" /></button>
+        <button aria-label="Reset layout" title="Reset layout" @click="reset"><Icon name="reset" :size="16" /></button>
+        <button :aria-label="ws.expanded ? 'Exit fullscreen' : 'Fullscreen'" :title="ws.expanded ? 'Exit fullscreen' : 'Fullscreen'"
+                @click="ws.expanded = !ws.expanded"><Icon :name="ws.expanded ? 'minimize' : 'maximize'" /></button>
+      </div>
+      <div v-if="nodes.length" :class="$style.counts" role="status">
+        <span v-if="grouped">{{ graph.items.length }} layers · </span>
+        {{ subset.items.length }} {{ subset.items.length === 1 ? 'resource' : 'resources' }} ·
+        {{ subset.edges.length }} {{ subset.edges.length === 1 ? 'link' : 'links' }}
+      </div>
+      <span v-if="overview" :class="$style.guide">Select a resource to zoom in</span>
+      <span v-if="nodes.length === 1 && !pending" :class="$style.hint">No other resources in this view</span>
+      <div v-if="pending" :class="$style.loading" role="status">Arranging graph…</div>
+      <button v-else-if="cycles" :class="$style.warning" @click="panel = 'list'"><Icon name="alert" />
+        {{ grouped ? 'Links run both ways between layers' : 'Dependency cycle detected' }} · View list
+      </button>
+      <div v-else-if="!nodes.length" :class="$style.empty">
+        <Icon :name="error ? 'alert' : 'filter'" :size="24" />
+        <h2>{{ error ? 'Unable to arrange the graph' : 'No resources match your filters' }}</h2>
+        <p v-if="error">{{ error }}</p>
+        <button class="btn outline" @click="restore">{{ error ? 'Try again' : 'Reset filters' }}</button>
+        <button v-if="error" class="btn" @click="panel = 'list'">Browse resources</button>
+      </div>
+    </div>
+    <Inspector :item="selected" @members="panel = 'members'" @list="panel = 'list'" @connections="panel = 'connections'" />
+    <Modal v-if="panel" :title="panel === 'list' ? 'Visible resources' : selected?.title || 'Connections'" @close="panel = ''">
+      <div :class="$style.list">
+        <template v-if="panel === 'connections' && selected">
+          <p v-if="!connections.length">No direct connections among visible resources.</p>
+          <section v-for="[label, items] in connections" :key="label">
+            <h3>{{ label }} · {{ items.length }}</h3>
+            <ResourceList :items="items" action="focus" @navigate="panel = ''" />
+          </section>
+        </template>
+        <template v-else-if="panel === 'members' && selected">
+          <p>Select a resource to focus the graph.</p>
+          <ResourceList :items="selected.members" action="focus" :searchable="selected.members.length > 10" @navigate="panel = ''" />
+        </template>
+        <ResourceList v-else :items="subset.items" :action="error ? 'docs' : 'inspect'" searchable @select="showItem" />
+      </div>
+    </Modal>
+  </section>
+</template>
+
+<style module>
+.graph { display: flex; flex-direction: column; min-height: 0; background: var(--paper); }
+.stage {
+  position: relative; isolation: isolate; overflow: hidden; flex: 1; min-height: 0;
+  background-color: var(--canvas); background-image: radial-gradient(var(--dot) .8px,transparent .92px); background-size: 16px 16px;
+}
+.defs { position: absolute; }
+.stage :global(.vue-flow) { background-color: transparent; --xy-background-color: transparent; }
+.stage :global(.vue-flow__node-resource) { border-radius: var(--round); color: var(--ink); }
+.stage :global(.vue-flow__node-resource:focus-visible) { outline: 2px solid var(--amber); outline-offset: 5px; }
+.stage :global(.vue-flow__attribution) { font-size: 10px; color: var(--soft); background: var(--paper); }
+.stage :global(.vue-flow__attribution a) { color: inherit; }
+.stage :global(.vue-flow__minimap) { overflow: hidden; border: 1px solid var(--line); border-radius: 7px; box-shadow: var(--small-shadow); }
+.controls {
+  position: absolute; bottom: 16px; left: 18px; display: flex; gap: 1px; color: var(--ink);
+  background: var(--paper); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: var(--small-shadow); padding: 3px; z-index: 6;
+}
+.controls button {
+  display: flex; align-items: center; justify-content: center; border-radius: 4px;
+  font: 12px var(--mono); height: 32px; min-width: 34px; padding: 0 5px;
+}
+.controls button:hover { background: var(--subtle); }
+.controls button:nth-child(2) { min-width: 50px; }
+.controls button:nth-child(4) { border-left: 1px solid var(--line); border-radius: 0 4px 4px 0; }
+.counts, .hint, .loading, .warning {
+  position: absolute; font-size: 12px; line-height: 1.3; background: var(--canvas);
+  padding: 3px 6px; color: var(--soft); z-index: 5; border-radius: 4px;
+}
+.counts { left: 266px; bottom: 25px; pointer-events: none; font-variant-numeric: tabular-nums; }
+.hint { bottom: 18%; }
+.guide { position: absolute; left: 14px; top: 6px; color: var(--soft); background: var(--canvas); padding: 3px 5px; font-size: 12px; pointer-events: none; }
+.loading, .hint, .warning { left: 50%; transform: translateX(-50%); text-align: center; width: max-content; max-width: 95%; }
+.loading, .warning { top: 6px; display: flex; gap: 7px; color: var(--accent); }
+.empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; text-align: center; }
+.empty p, .list p { color: var(--soft); font-size: .9rem; margin-bottom: 10px; }
+.list { padding: 16px 20px 20px; }
+.list section + section { margin-top: 22px; }
+.list h3 { margin-bottom: 6px; color: var(--accent); }
+@media (max-width:700px) {
+  .controls { left: 10px; bottom: 11px; }
+  .counts { font-size: 11px; left: auto; right: 6px; bottom: auto; top: 3px; }
+  .loading, .warning { top: 23px; }
+}
+@media (pointer: coarse) {
+  .controls { bottom: 8px; }
+  .controls button { min-width: 44px; height: 44px; }
+}
+@media (pointer: coarse) and (min-width:701px) { .counts { left: 313px; } }
+@media (max-height: 500px) {
+  .graph { overflow-y: auto; }
+  .stage { min-height: 290px; }
+}
+</style>

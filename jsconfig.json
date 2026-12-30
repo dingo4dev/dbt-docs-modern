@@ -5,9 +5,8 @@
     "module": "ESNext",
     "resolveJsonModule": true,
     "allowJs": true,
-    "checkJs": true,
+    "moduleResolution": "Bundler",
     "isolatedModules": true
   },
-  "include": ["src/**/*.js"],
-  "references": [{ "path": "./jsconfig.json" }]
+  "include": ["src/**/*.js", "src/**/*.vue", "scripts/**/*.mjs"]
 }

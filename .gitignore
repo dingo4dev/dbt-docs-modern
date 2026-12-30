@@ -50,6 +50,3 @@ coverage/
 manifest.json
 catalog.json
 target/
-
-# Svelte
-.svelte-kit/
