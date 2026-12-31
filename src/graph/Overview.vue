@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { edgePath } from './lineage'
+import { isTest } from '../lib/project'
 
 // At project scale a card can be only a few pixels tall. Render one SVG inside
 // Vue Flow's transformed viewport instead of mounting thousands of controls.
@@ -30,7 +31,8 @@ const geometry = computed(() => {
     <path v-for="e in geometry" :key="e.id" :d="e.path" class="vue-flow__edge-path"
           :class="(selected === e.source || selected === e.target) && $style.active" marker-end="url(#end-wire)" />
     <g v-for="n in nodes" :key="n.id" :transform="'translate(' + n.position.x + ' ' + n.position.y + ')'"
-       :data-resource="n.id" :data-selected="n.id === selected" @click.stop="emit('inspect', n.data.item)">
+       :data-resource="n.id" :data-kind="n.data.item.kind" :data-selected="n.id === selected"
+       :class="isTest(n.data.item) && $style.test" @click.stop="emit('inspect', n.data.item)">
       <title>{{ n.data.item.title }}</title>
       <rect :width="n.width" :height="n.height" rx="8" />
       <text v-if="labels" x="12" y="42">{{ n.data.item.name.slice(0, 16) }}</text>
@@ -45,5 +47,6 @@ const geometry = computed(() => {
 .map g { pointer-events: all; cursor: zoom-in; }
 .map rect { fill: var(--paper); stroke: var(--wire); stroke-width: 4; }
 .map g:hover rect, .map [data-selected="true"] rect { stroke: var(--amber); fill: var(--tint); stroke-width: 10; }
+.map g.test rect { stroke: var(--violet); stroke-dasharray: 18 10; fill: color-mix(in srgb, var(--violet) 12%, var(--paper)); }
 .map text { fill: var(--ink); font: 20px var(--mono); pointer-events: none; }
 </style>

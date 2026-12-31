@@ -1,5 +1,6 @@
 import { inject, markRaw, onMounted, onUnmounted, provide, reactive, watch } from 'vue'
 import { isTest } from './project.js'
+import { selectNodes } from './selectors.js'
 
 function get(key, fallback) {
   try {
@@ -24,12 +25,16 @@ export function provideWorkspace(project, reset) {
   const setMode = inject('setMode')
   const state = reactive({
     project: markRaw(project),
-    page: 'lineage',
+    page: 'catalog',
+    treeCollapsed: get('tree-collapsed', false),
     focus: project.focus?.id,
     detail: '',
     docsFrom: '',
     tab: 'columns',
     scope: 'direct',
+    preset: 'direct',
+    selection: null,
+    selectorError: '',
     layout: 'horizontal',
     filters: { excluded: [], hidden: false, tests: false },
     dark: get('dark-mode', pref.matches),
@@ -56,7 +61,25 @@ export function provideWorkspace(project, reset) {
       navigate('docs', { id, tab }, state.page === 'docs' && state.detail === id)
     },
     lineage(id = state.focus, scope = state.scope, layout = state.layout) {
-      navigate('lineage', { focus: id, scope, layout })
+      const params = { focus: id, scope, layout }
+      if (scope === 'custom' && state.selection) {
+        const { select, exclude } = state.selection
+        Object.assign(params, { scope: state.preset, select, exclude })
+      }
+      navigate('lineage', params)
+    },
+    applySelectors(select, exclude) {
+      if (!select && !exclude) {
+        state.lineage(state.focus, state.preset)
+        return ''
+      }
+      try {
+        state.selection = selection(select, exclude)
+      } catch (error) {
+        return error.message
+      }
+      state.lineage(state.focus, 'custom')
+      return ''
     },
     center(id) {
       const item = project.byId.get(id)
@@ -69,6 +92,11 @@ export function provideWorkspace(project, reset) {
       state.filters = { excluded: [], hidden: false, tests: false }
     },
   })
+
+  function selection(select, exclude) {
+    if (state.selection?.select === select && state.selection.exclude === exclude) return state.selection
+    return markRaw({ select, exclude, ...selectNodes(project, select, exclude) })
+  }
 
   function navigate(page, params = {}, replace = false) {
     const query = new URLSearchParams(params).toString()
@@ -100,7 +128,7 @@ export function provideWorkspace(project, reset) {
       state.tab = tabs.includes(params.get('tab')) ? params.get('tab') : 'columns'
       state.recent = [item.id, ...state.recent.filter(id => id !== item.id)].slice(0, 10)
       put('recents', state.recent)
-    } else if (name === 'catalog' || !project.focus) {
+    } else if (name !== 'lineage' || !project.focus) {
       state.page = 'catalog'
     } else {
       const focus = project.byId.get(params.get('focus')) || project.focus
@@ -111,7 +139,17 @@ export function provideWorkspace(project, reset) {
       if (isTest(focus)) state.filters.tests = true
       if (focus.hidden) state.filters.hidden = true
       state.focus = focus.id
-      state.scope = keyOr(scopes, params.get('scope'), 'direct')
+      state.preset = keyOr(scopes, params.get('scope'), 'direct')
+      const select = params.get('select')?.trim() || ''
+      const exclude = params.get('exclude')?.trim() || ''
+      state.selectorError = ''
+      try {
+        state.selection = select || exclude ? selection(select, exclude) : null
+      } catch (error) {
+        state.selectorError = error.message
+        state.selection = null
+      }
+      state.scope = state.selection ? 'custom' : state.preset
       state.layout = keyOr(layouts, params.get('layout'), 'horizontal')
     }
     const title = state.page === 'docs' ? item.name : state.page === 'lineage' ? 'Lineage' : 'Catalog'
@@ -128,8 +166,9 @@ export function provideWorkspace(project, reset) {
     }
   }
 
-  if (reset) navigate('lineage', {}, true)
+  if (reset) navigate('catalog', {}, true)
   else route()
+  watch(() => state.treeCollapsed, collapsed => put('tree-collapsed', collapsed))
   watch(() => state.dark, dark => {
     const mode = dark ? 'dark' : 'light'
     document.documentElement.dataset.theme = mode

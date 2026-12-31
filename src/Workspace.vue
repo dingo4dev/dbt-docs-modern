@@ -2,7 +2,6 @@
 import { ref, watch } from 'vue'
 import Icon from './components/Icon.vue'
 import Catalog from './catalog/Catalog.vue'
-import Resource from './catalog/Resource.vue'
 import Lineage from './graph/Lineage.vue'
 import Search from './components/Search.vue'
 import { provideWorkspace } from './lib/workspace'
@@ -13,7 +12,7 @@ const ws = provideWorkspace(props.project, props.reset)
 const seenCatalog = ref(false)
 const seenGraph = ref(false)
 watch(() => ws.page, name => {
-  if (name === 'catalog') seenCatalog.value = true
+  if (name !== 'lineage') seenCatalog.value = true
   if (name === 'lineage') seenGraph.value = true
 }, { immediate: true })
 </script>
@@ -45,8 +44,7 @@ watch(() => ws.page, name => {
     </header>
     <main :class="$style.body">
       <Lineage v-if="seenGraph" :class="ws.page !== 'lineage' && $style.hidden" :inert="ws.page !== 'lineage'" />
-      <Catalog v-if="seenCatalog" :class="ws.page !== 'catalog' && $style.hidden" :inert="ws.page !== 'catalog'" />
-      <Resource v-if="ws.page === 'docs'" :key="ws.detail" />
+      <Catalog v-if="seenCatalog" :class="ws.page === 'lineage' && $style.hidden" :inert="ws.page === 'lineage'" />
     </main>
     <Search v-if="ws.dialog === 'search' || ws.dialog === 'focus'" :focus-mode="ws.dialog === 'focus'" @close="ws.dialog = ''" />
   </div>

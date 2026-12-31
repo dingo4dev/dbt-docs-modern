@@ -118,7 +118,7 @@ function resolve(scope, key, qualifier) {
   requireMatch(matches.length === 1)
   const source = matches[0]
   if (source.open) return [{ id: source.open, name: key }]
-  return requireMatch(source.columns.get(name)).refs
+  return requireMatch(requireMatch(source.columns.get(name)).refs)
 }
 
 function references(expr, scope) {
@@ -160,7 +160,14 @@ function projection(sql, parts, scope) {
   let refs
   try { refs = references(expr, scope) }
   catch (e) {
-    if (e instanceof Unsupported) return table([])
+    if (e instanceof Unsupported) {
+      // An explicit rename contradicts a same-name guess, even if the
+      // original field is missing from the catalog.
+      const identifier = expr.length === 1 || (expr.length === 3 && expr[1].raw === '.')
+      const input = identifier && expr.at(-1)?.name
+      if (input && input.toLowerCase() !== name.toLowerCase()) return table([])
+      return table([{ name, refs: null }])
+    }
     throw e
   }
   const expression = sql.slice(parts[0].start, parts.at(-1).end).trim()
@@ -187,9 +194,10 @@ function query(sql, parts, parents, inherited = new Map()) {
   requireMatch(parts[i++]?.word === 'select')
   requireMatch(!parts.some(t => ['union', 'except', 'intersect', 'minus'].includes(t.word)))
   if (['distinct', 'all'].includes(parts[i]?.word)) i++
-  const from = parts.findIndex(t => t.word === 'from')
+  const source = parts.findIndex(t => t.word === 'from')
+  const from = source < 0 ? parts.length : source
   requireMatch(from > i)
-  const scope = sources(parts.slice(from + 1), ctes, parents)
+  const scope = source < 0 ? new Map() : sources(parts.slice(from + 1), ctes, parents)
   const outputs = []
   for (let j = i; j <= from; j++) {
     if (j !== from && parts[j].raw !== ',') continue
@@ -204,14 +212,16 @@ function query(sql, parts, parents, inherited = new Map()) {
   return table(outputs)
 }
 
+// null means unknown. A parsed projection with an empty refs list (for
+// example a literal) is positive evidence that it has no column input.
 export function projections(item) {
   const sql = item.compiled || item.code
-  if (!sql || !item.up.length || !['model', 'analysis'].includes(item.kind) ||
-    (item.language && item.language !== 'sql') || sql.length > 500000) return []
+  if (!item.up.length || !['model', 'analysis', 'snapshot'].includes(item.kind)) return []
+  if (!sql || (item.language && item.language !== 'sql') || sql.length > 500000) return null
   try {
     return [...query(sql, tokens(sql), item.up).columns.values()].filter(Boolean)
   } catch (e) {
-    if (e instanceof Unsupported) return []
+    if (e instanceof Unsupported) return null
     throw e
   }
 }

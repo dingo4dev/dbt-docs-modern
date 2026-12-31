@@ -10,10 +10,18 @@ defineEmits(['list'])
 const ws = useWorkspace()
 const scopeControl = inject('scopeControl')
 const scopeHost = ref()
+const fields = ref()
+const showSelectors = ref(false)
 watchEffect(() => {
-  if (scopeHost.value) scopeControl({
-    host: scopeHost.value, value: ws.scope, options: scopes,
+  if (scopeHost.value && fields.value) scopeControl({
+    host: scopeHost.value, value: ws.scope, options: ws.selection ? { ...scopes, custom: 'Custom' } : scopes,
     change: key => ws.lineage(ws.focus, key),
+    fields: fields.value, select: ws.selection?.select || '', exclude: ws.selection?.exclude || '',
+    apply: (select, exclude) => {
+      const error = ws.applySelectors(select, exclude)
+      if (!error) showSelectors.value = false
+      return error
+    },
   })
 }, { flush: 'post' })
 onBeforeUnmount(() => scopeControl(null))
@@ -32,15 +40,19 @@ function exclude(kind) {
 </script>
 
 <template>
-  <div :class="$style.toolbar">
-    <div :class="$style.title">
-      <h1>Lineage</h1><span aria-hidden="true">/</span>
+  <header :class="$style.toolbar">
+    <section :class="$style.title">
+      <h1>Lineage</h1><small aria-hidden="true">/</small>
       <button :class="$style.pick" title="Focus on a resource" aria-label="Focus on a resource" @click="ws.dialog = 'focus'">
-        <span class="ellipsis">{{ focus.title }}</span><Icon name="down" :size="14" />
+        <code class="ellipsis">{{ ws.selection ? 'Custom selection' : focus.title }}</code><Icon name="down" :size="14" />
       </button>
-    </div>
-    <section ref="scopeHost" :class="$style.scopeHost"></section>
-    <div :class="$style.tools">
+    </section>
+    <section ref="scopeHost" :class="[$style.scopeHost, ws.selection && $style.custom]"></section>
+    <nav :class="$style.tools" aria-label="Graph tools">
+      <button class="btn" :class="[$style.toggle, ws.selection && $style.active]" aria-label="dbt selectors"
+              :aria-expanded="showSelectors" aria-controls="selectors" @click="showSelectors = !showSelectors">
+        <code>--select</code>
+      </button>
       <Popover class="btn outline" label="Graph layout">
         <template #trigger>
           <Icon :name="ws.layout" /><span>{{ compact ? 'Compact' : layouts[ws.layout] }}</span><Icon name="down" :size="12" />
@@ -70,8 +82,25 @@ function exclude(kind) {
       <button class="btn icon" aria-label="View resource list" title="View resource list" @click="$emit('list')">
         <Icon name="list" :size="18" />
       </button>
-    </div>
-  </div>
+    </nav>
+  </header>
+  <section id="selectors" :class="[$style.selectors, showSelectors && $style.open]">
+    <section ref="fields" :class="$style.fields"></section>
+    <Popover class="btn icon" label="Selector examples" :width="370">
+      <template #trigger>?</template>
+      <section :class="$style.examples">
+        <h3>dbt selectors</h3>
+        <p><code>+fct_orders</code> includes all inputs.</p>
+        <p><code>1+stg_orders+2</code> follows one step up and two down.</p>
+        <p><code>@stg_orders</code> includes consumers and their inputs.</p>
+        <p><code>stg_* tag:hourly</code> matches either group.</p>
+        <p><code>path:models/staging,tag:hourly</code> matches both.</p>
+        <p>Also try <code>source:payments</code> or <code>package:{{ ws.project.data.project }}</code>.</p>
+        <p>Leave select empty to start with all resources. Visibility filters still apply.</p>
+      </section>
+    </Popover>
+  </section>
+  <p v-if="ws.selectorError" role="alert">{{ ws.selectorError }}</p>
 </template>
 
 <style module>
@@ -81,10 +110,19 @@ function exclude(kind) {
 }
 .title { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; }
 .title h1 { font-size: 19px; }
-.title > span { color: var(--edge); font-size: 20px; }
+.title > small { color: var(--edge); font-size: 1.3rem; }
 .pick { display: flex; gap: 8px; align-items: center; font: 550 14px var(--mono); min-width: 0; min-height: 35px; }
 .pick:hover, .pick svg { color: var(--soft); }
 .scopeHost { flex: 0 0 19rem; min-width: 0; }
+.scopeHost.custom { flex-basis: 24rem; }
+.tools .toggle { display: none; }
+.selectors {
+  display: flex; gap: var(--size-1); align-items: flex-start; background: var(--paper);
+  border-bottom: thin solid var(--line); padding: var(--size-2) clamp(1rem, 2.2vw, 2.65rem);
+}
+.fields { flex: 1; min-width: 0; max-width: 65rem; }
+.examples { display: grid; gap: var(--size-2); padding: var(--size-2); overflow-wrap: anywhere; }
+.examples code { color: var(--accent); }
 .tools { display: flex; align-items: center; gap: 4px; }
 .section { padding: 8px 9px; }
 .tools .active { color: var(--accent); background: var(--tint); }
@@ -94,6 +132,9 @@ function exclude(kind) {
   .toolbar { gap: 13px; }
 }
 @media (max-width: 805px) {
+  .selectors:not(.open) { display: none; }
+  .tools .toggle { display: inline-flex; }
+  .selectors { padding-inline: var(--size-2); }
   .toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; row-gap: 7px; padding-block: 8px; }
   .scopeHost { grid-column: 1 / -1; grid-row: 2; }
   .title { gap: 8px; }
@@ -102,12 +143,12 @@ function exclude(kind) {
 }
 @media (max-width: 610px) {
   .toolbar { padding-inline: 10px; gap: 6px; }
-  .title h1, .title > span { display: none; }
+  .title h1, .title > small { display: none; }
   .tools > button { padding-inline: 7px; font-size: 12px; gap: 5px; }
   .tools .filters { min-width: 35px; }
 }
 @media (max-width: 490px) {
-  .tools > button:first-child span { display: none; }
+  .tools > button:nth-child(2) span { display: none; }
 }
 @media (pointer:coarse) {
   .pick, .tools > button { min-height: 44px; min-width: 44px; }

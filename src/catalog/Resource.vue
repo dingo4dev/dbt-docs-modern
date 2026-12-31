@@ -7,6 +7,7 @@ import Icon from '../components/Icon.vue'
 import Code from './Code.vue'
 import Description from './Description.vue'
 
+defineEmits(['browse'])
 const ws = useWorkspace()
 const item = computed(() => ws.project.byId.get(ws.detail))
 const backLabel = computed(() => 'Back to ' + (ws.docsFrom || 'Catalog'))
@@ -41,8 +42,10 @@ const star = computed(() => ws.stars.includes(item.value.id))
 
 <template>
   <article :class="$style.page" :aria-label="'Documentation for ' + item.title">
-    <div :class="$style.content">
-      <div :class="$style.trail">
+    <section :class="$style.content">
+      <header :class="$style.trail">
+        <button class="btn icon" :class="$style.tree" aria-label="Browse project tree" aria-controls="project-tree"
+                @click="$emit('browse')"><Icon name="panel" :size="19" /></button>
         <button class="btn icon outline" :aria-label="backLabel" :title="backLabel" @click="ws.back()">
           <Icon name="back" :size="19" />
         </button>
@@ -50,7 +53,7 @@ const star = computed(() => ws.stars.includes(item.value.id))
           <button @click="ws.catalog()">Catalog</button>
           <span v-for="(part, i) of path" :key="i"><Icon name="right" :size="12" />{{ part }}</span>
         </nav>
-      </div>
+      </header>
       <div :class="$style.heading">
         <h1>{{ item.title }}</h1>
         <button class="btn icon star" :aria-label="'Favorite ' + item.title" :aria-pressed="star" @click="ws.favorite(item.id)">
@@ -109,12 +112,14 @@ const star = computed(() => ws.stars.includes(item.value.id))
       <dl v-else :class="$style.details">
         <div v-for="[label, value] in metadata" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
       </dl>
-    </div>
+    </section>
   </article>
 </template>
 
 <style module>
-.page { background: var(--paper); overflow: auto; overflow-wrap: anywhere; }
+.page { flex: 1; min-width: 0; background: var(--paper); overflow: auto; overflow-wrap: anywhere; }
+.trail .tree { display: none; }
+@media (max-width: 56.5625em) { .trail .tree { display: inline-flex; } }
 .content { max-width: 1180px; margin: 0 auto; padding: clamp(18px,3.2vw,48px) clamp(15px,4.5vw,68px) 60px; }
 .trail { display: flex; align-items: center; gap: 12px; }
 .crumbs, .subtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; color: var(--soft); }

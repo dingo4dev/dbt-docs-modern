@@ -1,8 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icon from '../components/Icon.vue'
 import Popover from '../components/Popover.vue'
 import TreeBranch from './TreeBranch.vue'
+import Resource from './Resource.vue'
 import { useWorkspace } from '../lib/workspace'
 import { dateLabel, isTest, kindName, kindSort, plural, resourceTree, searchItems } from '../lib/project'
 
@@ -11,6 +12,10 @@ const project = ws.project
 const sections = [['all', 'catalog', 'All resources'], ['stars', 'star', 'Favorites'], ['recent', 'clock', 'Recently viewed']]
 const section = ref('all')
 const drawer = ref(false)
+const divider = ref()
+const treeHandle = inject('treeHandle')
+onMounted(() => treeHandle(divider.value))
+onBeforeUnmount(() => treeHandle(null))
 const query = ref('')
 const type = ref('')
 const hidden = ref(false)
@@ -71,6 +76,7 @@ function change(key) {
   section.value = key
   sort.value = key === 'recent' ? 'recent' : 'name'
   drawer.value = false
+  if (ws.page === 'docs') ws.catalog()
 }
 function count(key) {
   return key === 'all' ? treeItems.value.length : ws[key].filter(id => project.byId.has(id)).length
@@ -80,31 +86,37 @@ watch([query, type, section, filterCount, group, sort], () => {
   if (scroll.value) scroll.value.scrollTop = 0
 })
 watch(available, kinds => { if (!kinds.includes(type.value)) type.value = '' })
-watch(() => ws.page, () => drawer.value = false)
+watch([() => ws.page, () => ws.detail], () => drawer.value = false)
 </script>
 
 <template>
-  <section :class="$style.catalog" aria-label="Catalog" @keydown.esc="drawer = false">
+  <section :class="[$style.catalog, ws.treeCollapsed && $style.collapsed]" aria-label="Catalog" @keydown.esc="drawer = false">
     <button v-if="drawer" :class="$style.shade" aria-label="Close navigation" @click="drawer = false"></button>
-    <aside :class="[$style.sidebar, drawer && $style.open]" aria-label="Project tree">
-      <div :class="$style.asideHead">
-        <span class="kicker">Browse</span>
+    <aside id="project-tree" :class="[$style.sidebar, drawer && $style.open]" aria-label="Project tree">
+      <header :class="$style.asideHead">
+        <strong class="kicker">Browse</strong>
+        <button class="btn icon" :class="$style.desktop" aria-label="Collapse project tree" title="Collapse project tree"
+                aria-controls="project-tree" aria-expanded="true" @click="ws.treeCollapsed = true"><Icon name="panel" :size="18" /></button>
         <button class="btn icon" :class="$style.mobile" aria-label="Close tree" @click="drawer = false"><Icon name="close" /></button>
-      </div>
-      <button v-for="[id, icon, name] in sections" :key="id" class="menu-item" :aria-pressed="section === id" @click="change(id)">
+      </header>
+      <button v-for="[id, icon, name] in sections" :key="id" class="menu-item" :aria-pressed="ws.page === 'catalog' && section === id" @click="change(id)">
         <Icon :name="icon"/>{{ name }}<small>{{ count(id) }}</small>
       </button>
-      <div class="separator"></div>
-      <div class="kicker" :class="$style.asideHead">Project files</div>
-      <TreeBranch v-for="branch in tree" :key="branch.key" :branch="branch" :depth="0" />
+      <hr class="separator">
+      <header class="kicker" :class="$style.asideHead">Project files</header>
+      <TreeBranch v-for="branch in tree" :key="branch.key" :branch="branch" :depth="0" @navigate="drawer = false" />
     </aside>
-    <div :class="$style.main">
-      <div :class="$style.title">
+    <section ref="divider" :class="$style.divider"></section>
+    <button v-if="ws.treeCollapsed" class="btn icon" :class="[$style.desktop, $style.reopen]" aria-label="Expand project tree"
+            aria-controls="project-tree" aria-expanded="false" title="Expand project tree" @click="ws.treeCollapsed = false"><Icon name="panel" :size="18" /></button>
+    <Resource v-if="ws.page === 'docs'" :key="ws.detail" @browse="drawer = true" />
+    <section v-show="ws.page === 'catalog'" :class="$style.main">
+      <header :class="$style.title">
         <button class="btn icon" :class="$style.mobile" aria-label="Browse project tree" @click="drawer = true"><Icon name="panel" :size="19" /></button>
         <h1>{{ section === 'all' ? 'Catalog' : sections.find(s => s[0] === section)[2] }}</h1>
-        <span aria-live="polite">{{ matching.length }} {{ matching.length === 1 ? 'resource' : 'resources' }}</span>
-        <span v-if="project.data.generated" :class="$style.generated">Generated {{ dateLabel(project.data.generated) }}</span>
-      </div>
+        <small aria-live="polite">{{ matching.length }} {{ matching.length === 1 ? 'resource' : 'resources' }}</small>
+        <small v-if="project.data.generated" :class="$style.generated">Generated {{ dateLabel(project.data.generated) }}</small>
+      </header>
       <div :class="$style.toolbar">
         <div :class="$style.find">
           <Icon name="search"/>
@@ -181,18 +193,24 @@ watch(() => ws.page, () => drawer.value = false)
         </table>
         <button v-if="matching.length > limit" class="btn outline" :class="$style.more" @click="limit += 80">Show more · {{ matching.length - limit }} left</button>
       </div>
-    </div>
+    </section>
   </section>
 </template>
 
 <style module>
 .catalog { display: flex; min-height: 0; background: var(--paper); }
-.sidebar { flex: 0 0 clamp(238px,21vw,322px); min-width: 0; overflow: auto; border-right: 1px solid var(--line); background: var(--canvas); padding: 14px 12px 40px; }
+.sidebar { flex: 0 0 var(--tree-width, 19rem); min-width: 0; max-width: 40%; overflow: auto; background: var(--canvas); padding: var(--size-3) var(--size-2) var(--size-7); }
+.sidebar hr { border: none; }
+.divider { display: flex; flex: none; }
+.catalog .reopen { align-self: flex-start; margin: var(--size-3) 0 0 var(--size-2); background: var(--canvas); }
+@media (width > 56.5625em) {
+  .collapsed :is(.sidebar,.divider) { display: none; }
+}
 .sidebar small { color: var(--soft); font-size: .8rem; }
 .asideHead, .groupHead { display: flex; align-items: center; justify-content: space-between; min-height: 35px; padding: 0 10px; overflow-wrap: anywhere; }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-inline: clamp(13px, 2.6vw, 50px); }
 .title { display: flex; align-items: baseline; gap: 12px; margin: 25px 0 18px; }
-.title > span, .active { font-size: .85rem; color: var(--soft); }
+.title > small, .active { font-size: .85rem; color: var(--soft); }
 .generated { margin-left: auto; }
 .toolbar { display: flex; align-items: center; gap: 8px; padding-bottom: 16px; }
 .toolbar select { border-color: var(--line); }
@@ -224,7 +242,8 @@ watch(() => ws.page, () => drawer.value = false)
 @media(max-width:905px) {
   .catalog .mobile { display: inline-flex; }
   .shade { display: block; position: absolute; inset: 0; z-index: 12; background: #13141357; }
-  .sidebar { display: none; }
+  .catalog .desktop, .divider, .sidebar { display: none; }
+  .sidebar { max-width: none; }
   .open { display: block; position: absolute; inset: 0 auto 0 0; width: min(325px,90%); z-index: 13; box-shadow: var(--raised); }
   .title { align-items: center; margin: 13px 0; gap: 8px; }
 }

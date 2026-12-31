@@ -110,7 +110,8 @@ export function normalize(manifest, catalog = null) {
         'Test severity': text(cfg.severity),
       })
       resources.set(id, compact({
-        id, name, kind, path, version,
+        id, name, kind, path, version, fqn: strings(node.fqn),
+        rawName: name === n ? undefined : n,
         package: text(node.package_name) || id.split('.')[1],
         alias: text(node.alias) || text(node.identifier),
         schema: text(node.schema) || text(db?.metadata?.schema),

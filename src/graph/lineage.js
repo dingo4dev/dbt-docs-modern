@@ -1,9 +1,9 @@
 import { foldersFor, isTest, kindName, plural } from '../lib/project.js'
 
-export function scopeItems(project, focus, scope, filters) {
+export function scopeItems(project, focus, scope, filters, selection) {
   const root = project.byId.get(focus)
-  const ids = new Set()
-  if (scope !== 'project' && root) {
+  const ids = selection?.ids || new Set()
+  if (!selection && scope !== 'project' && root) {
     ids.add(root.id)
     for (const direction of ['up', 'down']) {
       const seen = new Set([root.id])
@@ -18,7 +18,7 @@ export function scopeItems(project, focus, scope, filters) {
     }
   }
   const items = project.items.filter(item => {
-    if (scope !== 'project' && !ids.has(item.id)) return false
+    if ((selection || scope !== 'project') && !ids.has(item.id)) return false
     if (isTest(item) && !filters.tests) return false
     if (item.hidden && !filters.hidden) return false
     return !filters.excluded.includes(item.kind)
@@ -57,18 +57,69 @@ export const fieldLimit = 9
 export const expandedLimit = 16
 export const rowHeight = 26
 export const traceRowHeight = 36
-export const stackedHeader = 36
+export const stackedHeader = 32
+export const stackedRowHeight = 32
+
+// Retain the user's graph as context. Replace model links on the active
+// path with column links and add just the missing resources for this trace.
+export function previewGraph(base, path, anchor) {
+  const items = new Map(base.items.map(item => [item.id, item]))
+  const pairs = new Map()
+  for (const link of path.edges) {
+    if (!pairs.has(link.source)) pairs.set(link.source, new Set())
+    pairs.get(link.source).add(link.target)
+  }
+  for (const linked of path.items) {
+    const root = linked.id === anchor.id
+    // A matching field can be far below the normal preview limit. Show
+    // just the participating rows on wide neighbors, in catalog order.
+    // A pin can move to a temporarily revealed row on a wide neighbor.
+    // Keep that card's visible rows so the chosen field stays in place.
+    const rows = root ? anchor.rows : (anchor.stacked || path.items.length > 4 ||
+      linked.graphColumns.length > fieldLimit) && linked.columns
+    const matchedOnly = !!rows
+    items.set(linked.id, { ...linked, tracing: false, previewing: true, matchedOnly,
+      graphColumns: rows || linked.graphColumns })
+  }
+  const context = base.edges.filter(e => !pairs.get(e.source)?.has(e.target))
+  return { items: [...items.values()], edges: [...context, ...path.edges], preview: anchor }
+}
+
 export function dimensions(item, expanded, compact) {
-  if (item.tracing) {
+  if (item.tracing || (compact && item.matchedOnly)) {
     const header = compact ? stackedHeader : headerHeight
-    return { id: item.id, width: 246, height: header + 13 + item.columns.length * traceRowHeight, full: true }
+    const row = compact ? stackedRowHeight : traceRowHeight
+    return { id: item.id, width: 246, height: header + 13 + item.columns.length * row, full: true }
   }
   const count = expanded ? (item.graphColumns || item.columns).length : 0
   const full = expanded === 'all'
   const width = compact ? 168 : count ? 296 : Math.max(226, Math.min(295, item.title.length * 8 + 32))
-  const rows = Math.min(count, full ? expandedLimit : fieldLimit)
-  const height = headerHeight + (count ? 13 + rows * rowHeight : 0) + (count > fieldLimit ? 34 : 0)
+  const rows = item.matchedOnly ? count : Math.min(count, full ? expandedLimit : fieldLimit)
+  const height = headerHeight + (count ? 13 + rows * rowHeight : 0) + (count > fieldLimit && !item.matchedOnly ? 34 : 0)
   return { id: item.id, width, height, full }
+}
+
+// Keep the pointing finger, cursor or keyboard focus on the same row.
+// Zoom out only as much as the revealed path requires. Unrelated branches
+// need not fit, especially in a large project.
+export function previewView(nodes, anchor, width, height) {
+  const root = nodes.find(n => n.id === anchor.id)
+  if (!root) return null
+  const x = root.position.x + anchor.x
+  const y = root.position.y + anchor.y
+  let zoom = anchor.zoom
+  for (const node of nodes) {
+    if (!node.data.item.previewing) continue
+    const gutter = node.data.side ? 48 : 0
+    const left = node.position.x - gutter, right = node.position.x + node.width + gutter
+    const top = node.position.y, bottom = top + node.height
+    if (left < x) zoom = Math.min(zoom, (anchor.left - 10) / (x - left))
+    if (right > x) zoom = Math.min(zoom, (width - anchor.left - 10) / (right - x))
+    if (top < y) zoom = Math.min(zoom, (anchor.top - 18) / (y - top))
+    if (bottom > y) zoom = Math.min(zoom, (height - anchor.top - 60) / (bottom - y))
+  }
+  zoom = Math.max(Math.min(.24, anchor.zoom), zoom)
+  return { zoom, x: anchor.left - x * zoom, y: anchor.top - y * zoom }
 }
 
 export function isFan(graph, origin) {

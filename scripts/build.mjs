@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { readProject, collectNotices, embed } from './pack.mjs'
+import { compactViewer } from './compact.mjs'
 import { serialize } from '../src/lib/artifacts.js'
 
 const { values } = parseArgs({
@@ -26,8 +27,11 @@ const [file] = result.output
 if (result.output.length !== 1 || file.fileName !== 'index.html') {
   throw new Error('The build must produce exactly one HTML file.')
 }
-const template = file.source.replace(/[ \t]*\r?\n/g, '\n').replace('</body>', () =>
+const template = compactViewer(file.source).replace(/[ \t]*\r*\n/g, '\n').replace('</body>', () =>
   '<script type="application/json" id="licenses">' + serialize(notices.text()) + '</script></body>')
+if (Buffer.byteLength(template) >= 1024 * 1024) {
+  throw new Error('The standalone viewer must be smaller than 1 MiB before embedding project data.')
+}
 const html = embed(template, data)
 mkdirSync(dirname(target), { recursive: true })
 writeFileSync(target, html)

@@ -59,13 +59,19 @@ export async function checkHosted(browser, file, saved) {
   const docs = page.locator('article')
   const root = origin + base
   try {
+    await page.goto(root)
+    await page.getByLabel('Filter catalog').waitFor()
+    assert.equal(await page.locator('[data-resource]').count(), 0)
+    requests.length = 0
     await page.goto(root + 'index.html?release=1#docs?id=' + id)
     await docs.getByText('BIGINT', { exact: true }).waitFor()
+    await page.getByLabel('Project tree', { exact: true }).getByRole('button', { name: 'sales' }).waitFor()
     await docs.getByText('Business key', { exact: true }).waitFor()
     assert.equal(await button('Project files').innerText(), 'finance')
     assert.deepEqual(requests.slice().sort(), [base + 'catalog.json', base + 'manifest.json'])
     await button('Show lineage').click()
     await button('Trace sales.sale_id').click()
+    await button('Full trace').click()
     await button('Trace orders.id').waitFor()
     await page.getByText(/2 resources · 1 column link/).waitFor()
     await button('Project files').click()
