@@ -1,7 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <path d="M13 16h3a4 4 0 0 0 4-4v-2a4 4 0 0 1 4-4h3M16 16a4 4 0 0 1 4 4v2a4 4 0 0 0 4 4h3" stroke="#10897f" stroke-width="3"/>
-  <rect x="23" y="2" width="8" height="8" rx="2.4" fill="#10897f"/>
-  <rect x="23" y="22" width="8" height="8" rx="2.4" fill="#10897f"/>
-  <rect x="1" y="6" width="15" height="20" rx="3.2" fill="#ff694b"/>
-  <path d="M4 13h9M4 17h5m-5 4h5" stroke="white" stroke-width="2" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="#ff694b" role="img" aria-labelledby="title">
+  <title id="title">Material Docs</title>
+  <path d="M16 56V36a20 20 0 0 1 20-20h92a112 112 0 0 1 0 224H36a20 20 0 0 1-20-20v-20h112a72 72 0 0 0 0-144Z"/>
+  <path d="M16 80h34c32 0 38 28 68 28h10V88l40 40-40 40v-20h-10c-30 0-36 28-68 28H16v-32h34c16 0 21-6 32-16-11-10-16-16-32-16H16Z"/>
 </svg>
