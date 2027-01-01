@@ -16,11 +16,27 @@ dbtv docs serve
 
 Already generating docs in CI? Add [`dbtv apply`](docs/usage.md#publish-an-existing-build) after generation or [download the HTML](docs/usage.md#download-the-html) directly.
 
-## What you can do
+## Search the catalog
 
-- **Search the catalog.** Find a resource by name, column or tag. Open its documentation and inspect the SQL.
-- **Explore lineage.** Filter the graph with `--select` and `--exclude`. Hover over a column to see its inputs and consumers, or click to pin the path.
-- **Share a snapshot.** Choose **Save HTML** to create one file that opens offline. It contains project SQL and metadata, so share it only with authorized readers.
+Find a resource by name, column or tag, then open its documentation and inspect the SQL. In the Jaffle Shop sample, searching for `orders` brings up `fct_orders` alongside related models, metrics and sources.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/catalog-dark.png">
+  <img alt="Jaffle Shop catalog with the project tree and ten results for orders, including the starred fct_orders and stg_orders models." src="docs/screenshots/catalog-light.png">
+</picture>
+
+## Trace column lineage
+
+Filter the graph with `--select` and `--exclude`. Hover over a column to see its inputs and downstream consumers, or click to pin the path. [Trace the order ID](docs/lineage.md#trace-an-order-id) to see where `ID` becomes `order_id`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/column-lineage-dark.png">
+  <img alt="Pinned column lineage from raw_orders.ID through stg_orders.order_id to fct_orders.order_id, with the separate payments branch still visible." src="docs/screenshots/column-lineage-light.png">
+</picture>
+
+## Share a snapshot
+
+Choose **Save HTML** to create one file that opens offline. It contains project SQL and metadata, so share it only with authorized readers.
 
 ## Guides
 
