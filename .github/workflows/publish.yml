@@ -22,8 +22,6 @@ jobs:
     environment:
       name: pypi
       url: https://pypi.org/project/dbtv/
-    permissions:
-      id-token: write
     steps:
       - name: Verify the published GitHub artifacts against the local release digest
         shell: bash
@@ -45,5 +43,8 @@ jobs:
           mkdir dist
           mv "$wheel" "$source" dist/
 
-      - name: Publish the verified distributions with PyPI Trusted Publishing
+      - name: Publish the verified distributions to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}
+          attestations: false

@@ -91,15 +91,9 @@ For each release, check the public GitHub and PyPI downloads against the same `S
 
 ## Publish a verified GitHub release to PyPI
 
-The [manual publishing workflow](.github/workflows/publish.yml) uses [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/). Its GitHub environment is `pypi`, restricted to the `main` branch. For the first upload, use the Nexquro PyPI account to register a [pending GitHub publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
+The [manual publishing workflow](.github/workflows/publish.yml) runs on `main` in `dingo4dev/dbtv`. The GitHub environment `pypi` is restricted to that branch. Only the final upload step receives the [PyPI API token](https://docs.pypi.org/publishing/publishing-to-pypi/#using-an-api-token) stored in the `PYPI_API_TOKEN` environment secret.
 
-| PyPI form field | Value |
-| --- | --- |
-| PyPI Project Name | `dbtv` |
-| Owner | `dingo4dev` |
-| Repository name | `dbtv` |
-| Workflow name | `publish.yml` |
-| Environment name | `pypi` |
+For the first release, use the Nexquro PyPI account. Once the project exists, replace the initial account-wide token with one scoped to `dbtv` and revoke the original token on PyPI. Keep the token out of source files, release notes and workflow inputs.
 
 1. Build and test the release, then publish the four verified files to the matching GitHub tag.
 2. Compute the local checksum file's digest with `sha256sum build/release/SHA256SUMS` or `(Get-FileHash build/release/SHA256SUMS).Hash` in PowerShell.
