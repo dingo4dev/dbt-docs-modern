@@ -88,3 +88,12 @@ Build the viewer once per version. Include that exact file in the Python wheel, 
 - Tested dbt Core 1.12.8 and dbt 2.0.12 locally on Windows with DuckDB. Checked a failed profile, a separate export, missing and reused catalogs, and both preview commands. Traced `sales.order_id` to `orders.id` in Chromium. Checked both download examples against a local HTTP fixture.
 
 For each release, check the public GitHub and PyPI downloads against the same `SHA256SUMS` file and test both installation paths in clean environments.
+
+## Publish a verified GitHub release to PyPI
+
+The [manual publishing workflow](.github/workflows/publish.yml) uses [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/). Its GitHub environment is `pypi`, restricted to the `main` branch. For the first upload, register a [pending GitHub publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) for the PyPI project `dbtv`, owner `dingo4dev`, repository `dbt-docs-modern`, workflow `publish.yml` and environment `pypi`.
+
+1. Build and test the release, then publish the four verified files to the matching GitHub tag.
+2. Compute the local checksum file's digest with `sha256sum build/release/SHA256SUMS` or `(Get-FileHash build/release/SHA256SUMS).Hash` in PowerShell.
+3. From GitHub Actions, run **Publish dbtv to PyPI** on `main`. Enter the version without the leading `v` and the 64-character digest. The workflow checks all four downloads and sends only the wheel and source archive to PyPI. It runs only when invoked manually.
+4. Check the new version on PyPI, compare each package digest with the local release and test `uv tool install dbtv` in a clean environment.
