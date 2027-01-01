@@ -153,7 +153,7 @@ export function provideWorkspace(project, reset) {
       state.layout = keyOr(layouts, params.get('layout'), 'horizontal')
     }
     const title = state.page === 'docs' ? item.name : state.page === 'lineage' ? 'Lineage' : 'Catalog'
-    document.title = title + ' · ' + project.data.project + ' · Material Docs'
+    document.title = title + ' · ' + project.data.project + ' · dbtv'
   }
 
   function keyboard(e) {

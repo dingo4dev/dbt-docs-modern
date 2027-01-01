@@ -1,10 +1,11 @@
 {
-  "name": "dbt-docs-modern",
+  "name": "dbtv",
   "version": "1.0.0",
   "description": "A portable dbt catalog and interactive lineage workspace",
   "scripts": {
     "dev": "vite",
     "build": "node scripts/build.mjs",
+    "release:build": "npm run build && uv run --no-project scripts/release.py",
     "theme:build": "astryx theme build src/themes/dbt-neutral/dbtNeutralTheme.ts",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
@@ -12,7 +13,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "devDependencies": {
     "@astryxdesign/cli": "0.7.36",

@@ -1,0 +1,3 @@
+# The release download, source distribution and wheel must ship identical bytes.
+dist/index.html text eol=lf
+LICENSE text eol=lf

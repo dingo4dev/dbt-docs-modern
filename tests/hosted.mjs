@@ -61,6 +61,8 @@ export async function checkHosted(browser, file, saved) {
   try {
     await page.goto(root)
     await page.getByLabel('Filter catalog').waitFor()
+    assert.equal(await page.title(), 'Catalog · finance · dbtv')
+    await page.getByText('dbtv', { exact: true }).waitFor()
     assert.equal(await page.locator('[data-resource]').count(), 0)
     requests.length = 0
     await page.goto(root + 'index.html?release=1#docs?id=' + id)
@@ -101,6 +103,13 @@ export async function checkHosted(browser, file, saved) {
     routes.set(base + 'metadata.json', JSON.stringify(manifest))
     await page.goto(root + '#docs?id=' + id)
     await docs.getByText('DECIMAL', { exact: true }).waitFor()
+    manifest.metadata.invocation_id = 'new-run'
+    routes.set(base + 'metadata.json', JSON.stringify(manifest))
+    routes.set(base + 'catalog.json', JSON.stringify({ ...catalog, metadata: { invocation_id: 'old-run' } }))
+    await page.reload()
+    await docs.getByText('DECIMAL', { exact: true }).waitFor()
+    await button('Project files').click()
+    await page.getByText(/catalog comes from a different dbt run/).waitFor()
     routes.delete(base + 'catalog.json')
     await page.reload()
     await docs.getByText('Business key', { exact: true }).waitFor()

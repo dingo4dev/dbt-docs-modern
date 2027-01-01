@@ -20,7 +20,7 @@ watch(() => ws.page, name => {
 <template>
   <div :class="$style.shell">
     <header v-if="!ws.expanded" :class="$style.bar">
-      <div :class="$style.brand"><Icon name="logo" :size="27" /><span>Material Docs</span></div>
+      <strong :class="$style.brand"><Icon name="logo" :size="27" />dbtv</strong>
       <span :class="$style.divider" aria-hidden="true">/</span>
       <button class="btn" :class="$style.project" aria-label="Project files" title="Project files" @click="$emit('manage')">
         <span class="ellipsis">{{ project.data.project }}</span><Icon name="down" :size="13" />
@@ -76,7 +76,8 @@ watch(() => ws.page, name => {
 }
 @media(max-width:690px) {
   .bar { height: 50px; gap: 7px; padding: 0 10px; }
-  .brand span, .divider, .nav svg { display: none; }
+  .brand { font-size: 0; gap: 0; }
+  .divider, .nav svg { display: none; }
   .brand img { width: 23px; height: 23px; }
   .bar .project { flex-shrink: 1; max-width: 28vw; font-size: .8rem; padding: 0 4px; gap: 3px; }
   .nav { margin-left: auto; gap: 13px; }

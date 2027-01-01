@@ -37,7 +37,7 @@ export function collectNotices() {
       },
     },
     text() {
-      const licenses = new Set()
+      const licenses = new Set(['dbtv\n\n' + readFileSync(new URL('../LICENSE', import.meta.url), 'utf8').trim()])
       for (const folder of packages) {
         const filename = readdirSync(folder).find(name => /^licen[cs]e(\.(md|txt))?$/i.test(name))
         const pkg = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))

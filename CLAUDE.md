@@ -2,9 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Material Docs for dbt
+## dbtv
 
-Material Docs is a Vue 3 catalog and interactive lineage viewer. The production deliverable is one HTML file. It reads neighboring dbt artifacts over HTTP or HTTPS and supports local file selection when opened from disk. See [README.md](README.md) for usage and [REBUILD_PLAN.md](REBUILD_PLAN.md) for design decisions and acceptance checks.
+dbtv is a Vue 3 catalog and interactive lineage viewer. The Python CLI packages the same single HTML file. It reads neighboring dbt artifacts over HTTP or HTTPS and supports local file selection when opened from disk. See [README.md](README.md) for usage and [REBUILD_PLAN.md](REBUILD_PLAN.md) for design decisions and acceptance checks.
 
 ## Development
 
@@ -12,6 +12,7 @@ Use Node.js 24 and npm. Run `npm ci` for a clean install, `npm run dev` for Vite
 
 - `npm test` runs the data, serialization and layout tests.
 - `npm run build` regenerates the tracked `dist/index.html` for use beside the generated JSON files. Keep project data out of this file.
+- `npm run release:build` builds the viewer and Python distributions under `build/release/` and tests the packaged CLI. The runtime package in `python/dbtv/` uses the Python standard library.
 - `npm run test:browser` tests the hosted viewer and its offline export in Chrome or Chromium. Set `CHROME_PATH` if browser discovery fails.
 - `npm run build -- --artifacts "../project/target" --out build/private.html` embeds a specific project for offline use.
 - `npm run theme:build` regenerates dbt Neutral from its source in `src/themes/dbt-neutral`. The application has one build, `dist/index.html`. Check it with `npx astryx doctor --built dist`.

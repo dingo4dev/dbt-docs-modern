@@ -1,25 +1,105 @@
-# Material Docs for dbt
+# dbtv
 
-Replace the generated dbt `index.html` with [dist/index.html](dist/index.html). The file contains the entire app. It reads the project from the adjacent JSON files when served over HTTP or HTTPS.
+Browse a dbt catalog, explore the graph and trace individual columns in one portable HTML file. Use the Python CLI for repeat builds or [download the viewer](#download-the-html) to replace dbt's generated `index.html`. Neither option requires Node.js.
 
-## Replace the dbt viewer
+## Install and preview
 
-1. Generate your docs and make sure the published directory contains [manifest.json](https://docs.getdbt.com/reference/artifacts/manifest-json) and, for database types and statistics, [catalog.json](https://docs.getdbt.com/reference/artifacts/catalog-json).
-2. Copy only `dist/index.html` over the generated `index.html`. Repeat the copy after each docs generation that overwrites it. The same HTML works for different projects.
-3. Open the published URL, for example `https://docs.example.org/finance/`. Refresh to read updated JSON. For local testing, run `python -m http.server 8080 --bind 127.0.0.1 --directory target` and open [localhost:8080](http://localhost:8080/).
+Install dbtv 1.0.0 directly from [GitHub Releases](https://github.com/dingo4dev/dbt-docs-modern/releases/tag/v1.0.0) with [uv](https://docs.astral.sh/uv/getting-started/installation/). The wheel includes the viewer and has no runtime dependencies beyond Python 3.10 or newer.
+
+```sh
+uv tool install https://github.com/dingo4dev/dbt-docs-modern/releases/download/v1.0.0/dbtv-1.0.0-py3-none-any.whl
+```
+
+For a release available on [PyPI](https://pypi.org/project/dbtv/), use `uv tool install dbtv`. From a source checkout, run `uv tool install .` in the repository root. It uses the included [dist/index.html](https://github.com/dingo4dev/dbt-docs-modern/blob/main/dist/index.html).
+
+In your dbt project, use the same shell where `dbt` and your adapter already work.
+
+```sh
+dbtv docs generate
+dbtv docs serve
+```
+
+The first command runs `dbt docs generate` and installs the viewer after dbt succeeds. The second opens [localhost:8080](http://localhost:8080/) using the bundled viewer. Press **Ctrl+C** to stop. If you already have the JSON files, skip generation and run `dbtv serve`. Preview does not run dbt or write project files.
+
+| Command | Short form | Example |
+| --- | --- | --- |
+| `dbtv docs generate` | `dbtv generate` | `dbtv generate --target prod --profiles-dir ./profiles` |
+| `dbtv docs serve` | `dbtv serve` | `dbtv serve --port 8090 --no-open` |
+| `dbtv apply` | | `dbtv apply --target-path build/target --output-dir site` |
+
+Generation forwards your arguments to the `dbt` executable on `PATH` and returns dbt's error code if it fails. If your dbt installation is local to a uv project, run `uv run dbtv generate` from that project. Installing dbtv leaves your dbt environment alone. Only generation needs dbt.
+
+## Add dbtv to a publishing job
+
+Keep your existing generation step. Add `dbtv apply` after it succeeds.
+
+```sh
+dbt docs generate && dbtv apply
+```
+
+**This overwrites `target/index.html`, including custom HTML, without a prompt or backup.** In-place replacement leaves the JSON unchanged. Repeat the step each time you regenerate docs. For a separate export, run `dbtv apply --output-dir site` against existing artifacts and publish the `site/` directory. It gets just the viewer, a manifest and the optional catalog. Use a clean destination to avoid mixing projects.
+
+Publish these files together. Limit access to the intended audience because the manifest can contain SQL and project metadata.
 
 ```text
 target/
-  index.html      ← replace this file
-  manifest.json   ← dbt project metadata and dependencies
-  catalog.json    ← optional database columns and statistics
+  index.html
+  manifest.json
+  catalog.json    (optional)
 ```
 
-The viewer only looks in the current directory. If `manifest.json` is missing, a manifest named `metadata.json` also works. It must contain the dbt `nodes` dictionary. A missing or unreadable catalog leaves the manifest available. Check **Project files** for catalog status.
+For a nonstandard artifact directory, pass `--target-path` to each command. Relative target paths resolve under `--project-dir`, the nearest dbt project or the current directory. For example, `dbtv serve --project-dir ./finance --target-path out` reads `finance/out/`. Use an explicit path for a legacy or templated `target-path` in `dbt_project.yml`. The `--output-dir` for `apply` is relative to the working directory.
 
-For [dbt Docs v2](https://docs.getdbt.com/reference/commands/cmd-docs), use `dbt docs generate --write-json --write-catalog` to request the JSON artifacts. This viewer reads JSON, so a Parquet-only site needs the JSON files generated as well.
+**Artifact formats.** The viewer reads [manifest.json](https://docs.getdbt.com/reference/artifacts/manifest-json) beside the HTML. If absent, it accepts a manifest named `metadata.json` containing a dbt `nodes` dictionary. [catalog.json](https://docs.getdbt.com/reference/artifacts/catalog-json) supplies database column types and statistics. A missing or unreadable catalog leaves the manifest usable. Check **Project files** for catalog warnings.
 
-**Using `dbt docs serve` locally?** dbt 2.0.12 regenerates its own `index.html` on startup. Start the server first, copy the replacement into its target directory, then refresh the browser. A static HTTP server leaves the file in place.
+**dbt v2.** A [Parquet-only site](https://docs.getdbt.com/reference/commands/cmd-docs) needs JSON artifacts for dbtv. Leave JSON output enabled. With dbt 2.0.12 and DuckDB, `dbtv generate` wrote a manifest and left any existing catalog in place. Use `dbtv generate --write-json --write-catalog` to refresh both. Check the files for your version and adapter. If dbt writes a separate site with `--output-dir`, dbtv copies the JSON from the target into that site. Use `--no-compile` only when you intend to reuse existing metadata.
+
+**Catalog warnings.** dbtv warns in the terminal and under **Project files** if the manifest and catalog have different dbt run IDs or if dbt reported errors collecting the catalog. You can still explore the graph. Refresh the catalog before relying on column types and statistics.
+
+**Local preview.** Use `dbtv serve` because native `dbt docs serve` can regenerate its own HTML. dbtv serves only the viewer and the adjacent dbt JSON. It binds to `127.0.0.1` by default. Changing `--host` can expose documentation to other machines. This preview server has no authentication.
+
+## Download the HTML
+
+Download [index.html from the latest GitHub release](https://github.com/dingo4dev/dbt-docs-modern/releases/latest/download/index.html). After generating your project files, copy the download over `target/index.html`. Serve that directory through your existing static host. For a local copy, open the HTML directly and [select the JSON files](#use-the-viewer-offline).
+
+For repeat downloads, use one of the following examples after a successful docs build. To pin a release, replace `latest/download` with `download/v1.0.0` for version 1.0.0. Each example stages the download before replacing the viewer.
+
+**Bash**
+
+```bash
+(
+  set -eu
+  url=https://github.com/dingo4dev/dbt-docs-modern/releases/latest/download/index.html
+  tmp=$(mktemp target/.dbtv-XXXXXX)
+  trap 'rm -f -- "$tmp"' EXIT
+  curl -fsSL "$url" -o "$tmp"
+  grep -q 'id="dbt-data">null</script>' "$tmp"
+  chmod 644 "$tmp"
+  mv -f "$tmp" target/index.html
+)
+```
+
+**PowerShell**
+
+```powershell
+$url = 'https://github.com/dingo4dev/dbt-docs-modern/releases/latest/download/index.html'
+$tmp = Join-Path 'target' ([IO.Path]::GetRandomFileName())
+try {
+    Invoke-WebRequest -Uri $url -OutFile $tmp -ErrorAction Stop
+    if (-not (Select-String -LiteralPath $tmp -SimpleMatch 'id="dbt-data">null</script>' -Quiet)) {
+        throw 'Expected the standalone dbtv viewer.'
+    }
+    Move-Item -LiteralPath $tmp -Destination 'target/index.html' -Force -ErrorAction Stop
+} finally {
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp }
+}
+```
+
+For releases, verify downloads against the accompanying `SHA256SUMS`. The download examples check the viewer format only.
+
+## Upgrade
+
+For a GitHub installation, run `uv tool install --reinstall` with the wheel URL from the new release. For a PyPI installation, run `uv tool upgrade dbtv`. Run `dbtv apply` again to update an existing site. `uv tool uninstall dbtv` removes the CLI. To restore dbt's original viewer, run `dbt docs generate` without the apply step.
 
 ## Browse the Catalog
 
@@ -109,7 +189,7 @@ npm run build -- --artifacts data --out build/sample.html
 
 ### Theme
 
-Development and production share the [same entry point](src/main.tsx). The [dbt Neutral theme](src/themes/dbt-neutral/dbtNeutralTheme.ts) extends Astryx Neutral with orange actions, selected resources and lineage paths. Text accents adapt to light and dark surfaces. React 19 renders the Astryx theme, resize handle and selector controls. Vue handles navigation, project data and the graph.
+Development and production share the [same entry point](https://github.com/dingo4dev/dbt-docs-modern/blob/main/src/main.tsx). The [dbt Neutral theme](https://github.com/dingo4dev/dbt-docs-modern/blob/main/src/themes/dbt-neutral/dbtNeutralTheme.ts) extends Astryx Neutral with orange actions, selected resources and lineage paths. Text accents adapt to light and dark surfaces. React 19 renders the Astryx theme, resize handle and selector controls. Vue handles navigation, project data and the graph.
 
 After editing the theme source or upgrading Astryx, run `npm run theme:build` and commit the generated theme files alongside the source. Vite inlines the theme, Figtree fonts, application and worker in `dist/index.html`.
 
@@ -127,7 +207,22 @@ The development server reads the fixtures in `data/`. Run `npm run preview` to s
 
 The browser suite uses Playwright Core with a local Chrome or Chromium installation. Set `CHROME_PATH` to the executable if needed. It tests nested URLs and refreshed artifacts on a local HTTP server. It then disables networking, imports the sample files, opens the exported copy, checks desktop and emulated touch interactions and exercises a synthetic 1,000-resource graph.
 
-Vue 3 and [Vue Flow](https://vueflow.dev/) render the workspace. [Dagre](https://github.com/dagrejs/dagre) runs in an inline worker. CSS Modules and [Open Props](https://open-props.style/) connect the Vue interface to Astryx theme tokens. See the [rebuild notes](REBUILD_PLAN.md) for design choices and regression checks. Third-party notices are in **Project files**.
+Vue 3 and [Vue Flow](https://vueflow.dev/) render the workspace. [Dagre](https://github.com/dagrejs/dagre) runs in an inline worker. CSS Modules and [Open Props](https://open-props.style/) connect the Vue interface to Astryx theme tokens. See the [rebuild notes](https://github.com/dingo4dev/dbt-docs-modern/blob/main/REBUILD_PLAN.md) for design choices and regression checks. Third-party notices are in **Project files**.
+
+### Build the Python package and release files
+
+Use Python 3.10 or newer, uv and the frontend build tools described above. After `npm ci`, run the checks from the repository root.
+
+```sh
+npm test
+npm run release:build
+npm run test:browser
+npx astryx doctor --built dist
+```
+
+`release:build` rebuilds the viewer, builds a source archive and a wheel from that archive, checks the embedded viewer and MIT license, and runs the Python tests in an isolated environment against the wheel. It writes `index.html`, the wheel, the source archive and `SHA256SUMS` to `build/release/`. It does not publish them.
+
+Keep the versions in `pyproject.toml` and `package.json` in sync. Install the local wheel with `uv tool install ./build/release/dbtv-1.0.0-py3-none-any.whl` to try the release offline. For a public release, use the matching `v<version>` GitHub tag, attach the four files and publish the wheel and source distribution to PyPI. Verify a clean installation and compare the downloaded HTML with the release checksum.
 
 ## Credits
 
@@ -135,4 +230,4 @@ Built by [Stanley Law](https://github.com/dingo4dev). Inspired by [dbt-docs](htt
 
 ## License
 
-MIT
+[MIT](https://github.com/dingo4dev/dbt-docs-modern/blob/main/LICENSE). The HTML includes notices for its bundled dependencies under **Project files**.

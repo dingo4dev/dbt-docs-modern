@@ -29,6 +29,18 @@ test('complete project index preserves versions and physical column order', () =
   assert.ok(project.byId.get('source.jaffle_shop.payments.orders').down.some(n => n.hidden))
 })
 
+test('portable projects keep catalog warnings without exposing run IDs or warehouse errors', () => {
+  const manifest = { nodes: {}, metadata: { invocation_id: 'run-current' } }
+  const catalog = { nodes: {}, metadata: { invocation_id: 'run-previous' }, errors: ['private error'] }
+  const exported = serialize(normalize(manifest, catalog))
+  const data = JSON.parse(exported)
+  assert.match(data.catalogWarning, /different dbt run/)
+  assert.match(data.catalogWarning, /dbt reported errors/)
+  assert.doesNotMatch(exported, /run-current|run-previous|private error/)
+  assert.equal(normalize(manifest, { nodes: {}, errors: [] }).catalogWarning, undefined)
+  assert.equal(project.data.catalogWarning, undefined)
+})
+
 test('mixed case and ambiguous columns do not invent types or lose field descriptions', () => {
   const metadata = { mixed: { description: 'one' }, MiXed: { description: 'two' }, total: {} }
   const cols = mergeColumns(metadata, { MIXED: { type: 'TEXT' }, TOTAL: { type: 'INT' }, new_col: {} })

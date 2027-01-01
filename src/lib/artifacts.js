@@ -68,6 +68,19 @@ export function isCatalog(data) {
   return record(data?.nodes) && !text(data.metadata?.dbt_schema_version).includes('/manifest/')
 }
 
+// Keep the warning in offline exports without embedding run IDs or warehouse errors.
+function catalogWarning(meta, catalog) {
+  const messages = []
+  const run = catalog?.metadata?.invocation_id
+  if (run && meta.invocation_id && run !== meta.invocation_id) {
+    messages.push('The catalog comes from a different dbt run. Column metadata may be out of date.')
+  }
+  if (catalog?.errors?.length) {
+    messages.push('dbt reported errors while building the catalog. Some column metadata may be missing.')
+  }
+  return messages.join(' ')
+}
+
 export function normalize(manifest, catalog = null) {
   if (!record(manifest?.nodes) || text(manifest.metadata?.dbt_schema_version).includes('/catalog/')) {
     throw new Error('Choose a dbt manifest.json containing the project nodes.')
@@ -144,6 +157,7 @@ export function normalize(manifest, catalog = null) {
     adapter: text(meta.adapter_type),
     catalog: Boolean(catalog),
     catalogGenerated: text(catalog?.metadata?.generated_at),
+    catalogWarning: catalogWarning(meta, catalog),
   })
 }
 

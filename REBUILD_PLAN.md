@@ -1,4 +1,4 @@
-# Material Docs for dbt rebuild
+# dbtv viewer rebuild
 
 The Lineage workspace is implemented in [Vue 3](src/Workspace.vue), [Vue Flow](https://vueflow.dev/examples/layout/dagre), [Dagre](https://github.com/dagrejs/dagre), [CSS Modules](https://vite.dev/guide/features#css-modules) and [Open Props](https://open-props.style/). The production build is [one HTML file](dist/index.html) that replaces the generated dbt viewer. See [README.md](README.md) for the build options.
 

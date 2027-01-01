@@ -7,14 +7,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const folder = mkdtempSync(join(tmpdir(), 'material-docs-'))
+const folder = mkdtempSync(join(tmpdir(), 'dbtv-'))
 const file = join(folder, 'index.html')
 const saved = join(folder, 'copy.html')
 assert.deepEqual(readdirSync('dist'), ['index.html'], 'the build ships only dist/index.html')
 const viewer = readFileSync('dist/index.html', 'utf8')
 assert.ok(Buffer.byteLength(viewer) < 1024 * 1024, 'the reusable viewer must be smaller than 1 MiB')
 const licenses = JSON.parse(viewer.match(/id="licenses">([^<]+)<\/script>/)[1])
-for (const name of ['@astryxdesign/core', 'Figtree', '@dagrejs/dagre', 'react', 'vue', '@xyflow/vue']) {
+for (const name of ['dbtv\n\nMIT License', '@astryxdesign/core', 'Figtree', '@dagrejs/dagre', 'react', 'vue', '@xyflow/vue']) {
   assert.ok(licenses.includes(name), 'the viewer must ship a notice for ' + name)
 }
 copyFileSync('dist/index.html', file)
@@ -205,6 +205,8 @@ async function traceColumns(page) {
 async function prepareOfflineSample() {
   const page = await open()
   await button(page, 'Open project').waitFor()
+  assert.equal(await page.title(), 'dbtv')
+  assert.equal(await page.getByRole('heading', { level: 1 }).innerText(), 'dbtv')
   assert.equal(await page.locator('[data-resource]').count(), 0)
   await page.locator('input[type=file]').setInputFiles(['data/manifest.json', 'data/catalog.json'])
   await catalogToLineage(page)

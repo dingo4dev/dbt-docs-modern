@@ -19,7 +19,7 @@ onMounted(async () => {
   try {
     const { data, warning } = await startProject()
     if (data) project.value = buildProject(data)
-    catalogWarning.value = warning || ''
+    catalogWarning.value = warning || data?.catalogWarning || ''
   } catch (e) {
     error.value = e.message
   } finally { busy.value = false }
@@ -32,7 +32,7 @@ async function load(files) {
   try {
     const next = buildProject(await fromFiles(files))
     project.value = next
-    catalogWarning.value = ''
+    catalogWarning.value = next.data.catalogWarning || ''
     serial.value++
     manage.value = false
   } catch (e) {
@@ -51,7 +51,7 @@ async function load(files) {
              @manage="manage = true; error = ''" />
   <main v-else :class="$style.welcome" @dragover.prevent @drop.prevent="load(Array.from($event.dataTransfer.files))">
     <Icon name="logo" :size="42" />
-    <h1>Material Docs</h1>
+    <h1>dbtv</h1>
     <p v-if="busy">Opening project…</p>
     <template v-else>
       <p v-if="localFile">To load the dbt files automatically, serve this folder over HTTP. When opening the HTML from disk, choose the files below.</p>

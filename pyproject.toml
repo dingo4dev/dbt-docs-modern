@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dbtv"
+version = "1.0.0"
+description = "A portable dbt catalog and interactive column lineage viewer"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Stanley Law" }]
+keywords = ["dbt", "documentation", "catalog", "lineage"]
+
+[project.urls]
+Homepage = "https://github.com/dingo4dev/dbt-docs-modern"
+Issues = "https://github.com/dingo4dev/dbt-docs-modern/issues"
+
+[project.scripts]
+dbtv = "dbtv.cli:main"
+
+# Use the same prebuilt viewer for both distributions, even though Git
+# ignores other files in dist/. An sdist must build without the JS toolchain.
+[tool.hatch.build.targets.sdist]
+only-include = ["python/dbtv", "pyproject.toml", "README.md", "LICENSE"]
+
+[tool.hatch.build.targets.sdist.force-include]
+"dist/index.html" = "dist/index.html"
+
+[tool.hatch.build.targets.wheel]
+packages = ["python/dbtv"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"dist/index.html" = "dbtv/index.html"
+
+[tool.ruff]
+line-length = 100
