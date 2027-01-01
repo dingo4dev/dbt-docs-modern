@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "dbtv"
 version = "1.0.1"
 description = "A portable dbt catalog and interactive column lineage viewer"
-readme = "README.md"
+readme = "PYPI.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -23,7 +23,16 @@ dbtv = "dbtv.cli:main"
 # Use the same prebuilt viewer for both distributions, even though Git
 # ignores other files in dist/. An sdist must build without the JS toolchain.
 [tool.hatch.build.targets.sdist]
-only-include = ["python/dbtv", "pyproject.toml", "README.md", "LICENSE"]
+only-include = [
+    "python/dbtv",
+    "pyproject.toml",
+    "PYPI.md",
+    "README.md",
+    "docs/usage.md",
+    "docs/lineage.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+]
 
 [tool.hatch.build.targets.sdist.force-include]
 "dist/index.html" = "dist/index.html"

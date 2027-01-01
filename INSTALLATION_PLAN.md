@@ -4,7 +4,7 @@ Give dbt users two ways to open their catalog and trace column lineage. Download
 
 ## Try the local release
 
-Run `uv tool install .` from this checkout, or install the tested wheel from `build/release/`. Follow the [install guide](README.md#install-and-preview) to install from GitHub Releases and generate or preview documentation in a dbt project.
+Run `uv tool install .` from this checkout, or install the tested wheel from `build/release/`. The [user guide](docs/usage.md) covers installation from PyPI or GitHub Releases, generation and local preview.
 
 ## Quick start for PyPI releases
 
