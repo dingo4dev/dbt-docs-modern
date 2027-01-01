@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -46,7 +47,11 @@ def main() -> None:
     html = viewer.read_bytes()
     if len(html) >= 1024**2 or b'id="dbt-data">null</script>' not in html:
         raise ValueError("Build a reusable viewer under 1 MiB with no embedded project first")
-    version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    viewer_version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    # Documentation post-releases keep the original viewer version.
+    version = subprocess.check_output(["uv", "version", "--short"], cwd=ROOT, text=True).strip()
+    if not re.fullmatch(rf"{re.escape(viewer_version)}(?:\.post[0-9]+)?", version):
+        raise ValueError(f"Python version {version} does not match viewer {viewer_version}")
     RELEASE.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(dir=RELEASE.parent) as tmp:
         # uv builds the wheel from the sdist by default, testing both inputs.

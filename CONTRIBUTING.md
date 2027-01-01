@@ -60,7 +60,9 @@ The browser suite uses Playwright Core with a local Chrome or Chromium installat
 
 ## Package and verify a release
 
-Use Python 3.10 or newer and uv alongside the frontend tools. Keep the versions in `pyproject.toml`, `package.json` and the root entries of `package-lock.json` in sync.
+Use Python 3.10 or newer and uv alongside the frontend tools. Keep the base version in `pyproject.toml`, `package.json` and the root entries of `package-lock.json` in sync.
+
+For a documentation-only post-release, append `.postN` to the Python version in `pyproject.toml` only. For example, `1.0.1.post1` ships the `1.0.1` viewer. Use the full Python version for the GitHub tag and publication. Before uploading, compare the HTML and CLI files with the original release to confirm they are identical.
 
 ```sh
 npm test

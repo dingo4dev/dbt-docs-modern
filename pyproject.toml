@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dbtv"
-version = "1.0.1"
+version = "1.0.1.post1"
 description = "A portable dbt catalog and interactive column lineage viewer"
 readme = "PYPI.md"
 requires-python = ">=3.10"
