@@ -24,7 +24,7 @@ For a job that already runs `dbt docs generate`, add just **`dbtv apply`** after
 
 **Use lowercase dbtv everywhere.** The [opening screen](src/App.vue), [header](src/Workspace.vue), [browser tab titles](src/lib/workspace.js), [logo’s accessible title](src/assets/lineage.svg) and documentation share the same name. The logo artwork stays the same. The sample catalog tab reads **Catalog · jaffle_shop · dbtv**.
 
-Keep the repository URL, `index.html` filename and browser storage keys stable to preserve links, deployment paths and saved preferences.
+The GitHub repository is [dingo4dev/dbtv](https://github.com/dingo4dev/dbtv). Keep the `index.html` filename and browser storage keys stable to preserve deployment paths and saved preferences.
 
 **Use the [MIT license](https://spdx.org/licenses/MIT.html) for dbtv.** Add a root `LICENSE` file, retain the [README declaration](README.md#license), replace ISC in the root [package.json](package.json) and [lockfile](package-lock.json) entries, and use MIT in the [Python package metadata](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license-and-license-files). Keep third-party licenses and notices intact.
 
@@ -91,7 +91,15 @@ For each release, check the public GitHub and PyPI downloads against the same `S
 
 ## Publish a verified GitHub release to PyPI
 
-The [manual publishing workflow](.github/workflows/publish.yml) uses [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/). Its GitHub environment is `pypi`, restricted to the `main` branch. For the first upload, register a [pending GitHub publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) for the PyPI project `dbtv`, owner `dingo4dev`, repository `dbt-docs-modern`, workflow `publish.yml` and environment `pypi`.
+The [manual publishing workflow](.github/workflows/publish.yml) uses [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/). Its GitHub environment is `pypi`, restricted to the `main` branch. For the first upload, use the Nexquro PyPI account to register a [pending GitHub publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
+
+| PyPI form field | Value |
+| --- | --- |
+| PyPI Project Name | `dbtv` |
+| Owner | `dingo4dev` |
+| Repository name | `dbtv` |
+| Workflow name | `publish.yml` |
+| Environment name | `pypi` |
 
 1. Build and test the release, then publish the four verified files to the matching GitHub tag.
 2. Compute the local checksum file's digest with `sha256sum build/release/SHA256SUMS` or `(Get-FileHash build/release/SHA256SUMS).Hash` in PowerShell.

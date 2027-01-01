@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dbtv"
-version = "1.0.0"
+version = "1.0.1"
 description = "A portable dbt catalog and interactive column lineage viewer"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,8 +14,8 @@ authors = [{ name = "Stanley Law" }]
 keywords = ["dbt", "documentation", "catalog", "lineage"]
 
 [project.urls]
-Homepage = "https://github.com/dingo4dev/dbt-docs-modern"
-Issues = "https://github.com/dingo4dev/dbt-docs-modern/issues"
+Homepage = "https://github.com/dingo4dev/dbtv"
+Issues = "https://github.com/dingo4dev/dbtv/issues"
 
 [project.scripts]
 dbtv = "dbtv.cli:main"

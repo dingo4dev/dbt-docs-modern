@@ -4,13 +4,13 @@ Browse a dbt catalog, explore the graph and trace individual columns in one port
 
 ## Install and preview
 
-Install dbtv 1.0.0 directly from [GitHub Releases](https://github.com/dingo4dev/dbt-docs-modern/releases/tag/v1.0.0) with [uv](https://docs.astral.sh/uv/getting-started/installation/). The wheel includes the viewer and has no runtime dependencies beyond Python 3.10 or newer.
+Install dbtv 1.0.1 directly from [GitHub Releases](https://github.com/dingo4dev/dbtv/releases/tag/v1.0.1) with [uv](https://docs.astral.sh/uv/getting-started/installation/). The wheel includes the viewer and has no runtime dependencies beyond Python 3.10 or newer.
 
 ```sh
-uv tool install https://github.com/dingo4dev/dbt-docs-modern/releases/download/v1.0.0/dbtv-1.0.0-py3-none-any.whl
+uv tool install https://github.com/dingo4dev/dbtv/releases/download/v1.0.1/dbtv-1.0.1-py3-none-any.whl
 ```
 
-For a release available on [PyPI](https://pypi.org/project/dbtv/), use `uv tool install dbtv`. From a source checkout, run `uv tool install .` in the repository root. It uses the included [dist/index.html](https://github.com/dingo4dev/dbt-docs-modern/blob/main/dist/index.html).
+For a release available on [PyPI](https://pypi.org/project/dbtv/), use `uv tool install dbtv`. From a source checkout, run `uv tool install .` in the repository root. It uses the included [dist/index.html](https://github.com/dingo4dev/dbtv/blob/main/dist/index.html).
 
 In your dbt project, use the same shell where `dbt` and your adapter already work.
 
@@ -60,16 +60,16 @@ For a nonstandard artifact directory, pass `--target-path` to each command. Rela
 
 ## Download the HTML
 
-Download [index.html from the latest GitHub release](https://github.com/dingo4dev/dbt-docs-modern/releases/latest/download/index.html). After generating your project files, copy the download over `target/index.html`. Serve that directory through your existing static host. For a local copy, open the HTML directly and [select the JSON files](#use-the-viewer-offline).
+Download [index.html from the latest GitHub release](https://github.com/dingo4dev/dbtv/releases/latest/download/index.html). After generating your project files, copy the download over `target/index.html`. Serve that directory through your existing static host. For a local copy, open the HTML directly and [select the JSON files](#use-the-viewer-offline).
 
-For repeat downloads, use one of the following examples after a successful docs build. To pin a release, replace `latest/download` with `download/v1.0.0` for version 1.0.0. Each example stages the download before replacing the viewer.
+For repeat downloads, use one of the following examples after a successful docs build. To pin a release, replace `latest/download` with `download/v1.0.1` for version 1.0.1. Each example stages the download before replacing the viewer.
 
 **Bash**
 
 ```bash
 (
   set -eu
-  url=https://github.com/dingo4dev/dbt-docs-modern/releases/latest/download/index.html
+  url=https://github.com/dingo4dev/dbtv/releases/latest/download/index.html
   tmp=$(mktemp target/.dbtv-XXXXXX)
   trap 'rm -f -- "$tmp"' EXIT
   curl -fsSL "$url" -o "$tmp"
@@ -82,7 +82,7 @@ For repeat downloads, use one of the following examples after a successful docs 
 **PowerShell**
 
 ```powershell
-$url = 'https://github.com/dingo4dev/dbt-docs-modern/releases/latest/download/index.html'
+$url = 'https://github.com/dingo4dev/dbtv/releases/latest/download/index.html'
 $tmp = Join-Path 'target' ([IO.Path]::GetRandomFileName())
 try {
     Invoke-WebRequest -Uri $url -OutFile $tmp -ErrorAction Stop
@@ -189,7 +189,7 @@ npm run build -- --artifacts data --out build/sample.html
 
 ### Theme
 
-Development and production share the [same entry point](https://github.com/dingo4dev/dbt-docs-modern/blob/main/src/main.tsx). The [dbt Neutral theme](https://github.com/dingo4dev/dbt-docs-modern/blob/main/src/themes/dbt-neutral/dbtNeutralTheme.ts) extends Astryx Neutral with orange actions, selected resources and lineage paths. Text accents adapt to light and dark surfaces. React 19 renders the Astryx theme, resize handle and selector controls. Vue handles navigation, project data and the graph.
+Development and production share the [same entry point](https://github.com/dingo4dev/dbtv/blob/main/src/main.tsx). The [dbt Neutral theme](https://github.com/dingo4dev/dbtv/blob/main/src/themes/dbt-neutral/dbtNeutralTheme.ts) extends Astryx Neutral with orange actions, selected resources and lineage paths. Text accents adapt to light and dark surfaces. React 19 renders the Astryx theme, resize handle and selector controls. Vue handles navigation, project data and the graph.
 
 After editing the theme source or upgrading Astryx, run `npm run theme:build` and commit the generated theme files alongside the source. Vite inlines the theme, Figtree fonts, application and worker in `dist/index.html`.
 
@@ -207,7 +207,7 @@ The development server reads the fixtures in `data/`. Run `npm run preview` to s
 
 The browser suite uses Playwright Core with a local Chrome or Chromium installation. Set `CHROME_PATH` to the executable if needed. It tests nested URLs and refreshed artifacts on a local HTTP server. It then disables networking, imports the sample files, opens the exported copy, checks desktop and emulated touch interactions and exercises a synthetic 1,000-resource graph.
 
-Vue 3 and [Vue Flow](https://vueflow.dev/) render the workspace. [Dagre](https://github.com/dagrejs/dagre) runs in an inline worker. CSS Modules and [Open Props](https://open-props.style/) connect the Vue interface to Astryx theme tokens. See the [rebuild notes](https://github.com/dingo4dev/dbt-docs-modern/blob/main/REBUILD_PLAN.md) for design choices and regression checks. Third-party notices are in **Project files**.
+Vue 3 and [Vue Flow](https://vueflow.dev/) render the workspace. [Dagre](https://github.com/dagrejs/dagre) runs in an inline worker. CSS Modules and [Open Props](https://open-props.style/) connect the Vue interface to Astryx theme tokens. See the [rebuild notes](https://github.com/dingo4dev/dbtv/blob/main/REBUILD_PLAN.md) for design choices and regression checks. Third-party notices are in **Project files**.
 
 ### Build the Python package and release files
 
@@ -222,7 +222,7 @@ npx astryx doctor --built dist
 
 `release:build` rebuilds the viewer, builds a source archive and a wheel from that archive, checks the embedded viewer and MIT license, and runs the Python tests in an isolated environment against the wheel. It writes `index.html`, the wheel, the source archive and `SHA256SUMS` to `build/release/`. It does not publish them.
 
-Keep the versions in `pyproject.toml` and `package.json` in sync. Install the local wheel with `uv tool install ./build/release/dbtv-1.0.0-py3-none-any.whl` to try the release offline. For a public release, use the matching `v<version>` GitHub tag, attach the four files and publish the wheel and source distribution to PyPI. Verify a clean installation and compare the downloaded HTML with the release checksum.
+Keep the versions in `pyproject.toml` and `package.json` in sync. Install the local wheel with `uv tool install ./build/release/dbtv-1.0.1-py3-none-any.whl` to try the release offline. For a public release, use the matching `v<version>` GitHub tag, attach the four files and publish the wheel and source distribution to PyPI. Verify a clean installation and compare the downloaded HTML with the release checksum.
 
 ## Credits
 
@@ -230,4 +230,4 @@ Built by [Stanley Law](https://github.com/dingo4dev). Inspired by [dbt-docs](htt
 
 ## License
 
-[MIT](https://github.com/dingo4dev/dbt-docs-modern/blob/main/LICENSE). The HTML includes notices for its bundled dependencies under **Project files**.
+[MIT](https://github.com/dingo4dev/dbtv/blob/main/LICENSE). The HTML includes notices for its bundled dependencies under **Project files**.
