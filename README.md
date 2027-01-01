@@ -4,13 +4,11 @@ Browse a dbt catalog, explore the graph and trace individual columns in one port
 
 ## Install and preview
 
-Install dbtv 1.0.1 directly from [GitHub Releases](https://github.com/dingo4dev/dbtv/releases/tag/v1.0.1) with [uv](https://docs.astral.sh/uv/getting-started/installation/). The wheel includes the viewer and has no runtime dependencies beyond Python 3.10 or newer.
+Install [dbtv from PyPI](https://pypi.org/project/dbtv/) with [uv](https://docs.astral.sh/uv/getting-started/installation/). The package includes the viewer and requires Python 3.10 or newer.
 
 ```sh
-uv tool install https://github.com/dingo4dev/dbtv/releases/download/v1.0.1/dbtv-1.0.1-py3-none-any.whl
+uv tool install dbtv
 ```
-
-For a release available on [PyPI](https://pypi.org/project/dbtv/), use `uv tool install dbtv`. From a source checkout, run `uv tool install .` in the repository root. It uses the included [dist/index.html](https://github.com/dingo4dev/dbtv/blob/main/dist/index.html).
 
 In your dbt project, use the same shell where `dbt` and your adapter already work.
 
@@ -28,6 +26,12 @@ The first command runs `dbt docs generate` and installs the viewer after dbt suc
 | `dbtv apply` | | `dbtv apply --target-path build/target --output-dir site` |
 
 Generation forwards your arguments to the `dbt` executable on `PATH` and returns dbt's error code if it fails. If your dbt installation is local to a uv project, run `uv run dbtv generate` from that project. Installing dbtv leaves your dbt environment alone. Only generation needs dbt.
+
+To pin a version, use `uv tool install "dbtv==1.0.1"`. You can also install from a source checkout with `uv tool install .` or use the wheel from [GitHub Releases](https://github.com/dingo4dev/dbtv/releases/tag/v1.0.1).
+
+```sh
+uv tool install https://github.com/dingo4dev/dbtv/releases/download/v1.0.1/dbtv-1.0.1-py3-none-any.whl
+```
 
 ## Add dbtv to a publishing job
 
@@ -99,7 +103,7 @@ For releases, verify downloads against the accompanying `SHA256SUMS`. The downlo
 
 ## Upgrade
 
-For a GitHub installation, run `uv tool install --reinstall` with the wheel URL from the new release. For a PyPI installation, run `uv tool upgrade dbtv`. Run `dbtv apply` again to update an existing site. `uv tool uninstall dbtv` removes the CLI. To restore dbt's original viewer, run `dbt docs generate` without the apply step.
+For a PyPI installation, run `uv tool upgrade dbtv`. For a GitHub installation, run `uv tool install --reinstall` with the wheel URL from the new release. Run `dbtv apply` again to update an existing site. `uv tool uninstall dbtv` removes the CLI. To restore dbt's original viewer, run `dbt docs generate` without the apply step.
 
 ## Browse the Catalog
 
