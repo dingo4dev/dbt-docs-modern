@@ -2,6 +2,8 @@
 
 Explore your dbt project in a searchable catalog and follow a column from its source to the models that use it. dbtv replaces dbt’s generated `index.html` and reads the same JSON files. You can keep your existing static host.
 
+**[Try the live demo](https://nexquro.github.io/dbtv-demo/)** to explore Jaffle Shop without installing dbt or connecting to a warehouse.
+
 ## Install and preview
 
 Use [uv](https://docs.astral.sh/uv/getting-started/installation/) with Python 3.10 or newer. From your project directory, run these commands in the environment where dbt and your adapter work.
@@ -27,7 +29,9 @@ Find a resource by name, column or tag, then open its documentation and inspect 
 
 ## Trace column lineage
 
-Filter the graph with `--select` and `--exclude`. Hover over a column to see its inputs and downstream consumers, or click to pin the path. [Trace the order ID](docs/lineage.md#trace-an-order-id) to see where `ID` becomes `order_id`.
+Filter the graph with `--select` and `--exclude`. Hover over a column to see its inputs and downstream consumers, or click to pin the path.
+
+In the [live orders graph](https://nexquro.github.io/dbtv-demo/#lineage?focus=model.jaffle_shop.fct_orders), expand `fct_orders` if needed and select `order_id`. [Follow the trace](docs/lineage.md#trace-an-order-id) to see where `ID` becomes `order_id`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/column-lineage-dark.png">
