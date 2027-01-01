@@ -1,0 +1,65 @@
+name: Update the live demo
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+concurrency:
+  group: dbtv-demo-release
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: >-
+      github.repository == 'dingo4dev/dbtv' && github.repository_id == '1145578230' &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      !github.event.release.draft && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: demo-release
+    steps:
+      - name: Check out the demo repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nexquro/dbtv-demo
+          ref: main
+          ssh-key: ${{ secrets.DEMO_DEPLOY_KEY }}
+
+      - name: Pin the release without rolling back a newer demo
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          def version(tag):
+              match = re.fullmatch(r"v([0-9]+)\.([0-9]+)\.([0-9]+)(?:\.post([0-9]+))?", tag)
+              if not match:
+                  raise SystemExit(f"Unsupported dbtv release tag: {tag}")
+              return tuple(map(int, match.groups("-1")))
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          release = {"tag": tag, "commit": os.environ["GITHUB_SHA"]}
+          candidate = version(tag)
+          path = Path("dbtv-release.json")
+          if path.exists():
+              current = json.loads(path.read_text())
+              previous = version(current["tag"])
+              if candidate == previous and current != release:
+                  raise SystemExit("This version is already pinned to a different release.")
+              if candidate <= previous:
+                  print(f"The demo already tracks {current['tag']}.")
+                  raise SystemExit(0)
+          path.write_text(json.dumps(release, indent=2) + "\n")
+
+      - name: Trigger Pages by updating the release file
+        run: |
+          git add -- dbtv-release.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update the Jaffle Shop demo to dbtv $GITHUB_REF_NAME" -- dbtv-release.json
+          git push origin HEAD:refs/heads/main

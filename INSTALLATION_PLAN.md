@@ -99,3 +99,9 @@ For the first release, use the Nexquro PyPI account. Once the project exists, re
 2. Compute the local checksum file's digest with `sha256sum build/release/SHA256SUMS` or `(Get-FileHash build/release/SHA256SUMS).Hash` in PowerShell.
 3. From GitHub Actions, run **Publish dbtv to PyPI** on `main`. Enter the version without the leading `v` and the 64-character digest. The workflow checks all four downloads and sends only the wheel and source archive to PyPI. It runs only when invoked manually.
 4. Check the new version on PyPI, compare each package digest with the local release and test `uv tool install dbtv` in a clean environment.
+
+## Live demo updates
+
+Publishing a stable GitHub release such as `v1.2.0` or `v1.2.0.post1` runs [Update the live demo](.github/workflows/demo.yml). The workflow records the tag and exact commit in [nexquro/dbtv-demo](https://github.com/nexquro/dbtv-demo/blob/main/dbtv-release.json). Drafts, prereleases, repeated events and older versions leave the pin unchanged. PyPI publication is independent.
+
+The `demo-release` environment accepts only `v*` tags. Its `DEMO_DEPLOY_KEY` secret is the SSH key for writing to the demo repository. The [Pages workflow](https://github.com/nexquro/dbtv-demo/actions/workflows/pages.yml) verifies the release, tests the viewer and deploys the [Jaffle Shop demo](https://nexquro.github.io/dbtv-demo/). If the pin fails to update, rerun the [release job](https://github.com/dingo4dev/dbtv/actions/workflows/demo.yml). If the pin is correct but deployment failed, rerun Pages in the demo repository.
